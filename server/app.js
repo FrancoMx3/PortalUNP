@@ -9,11 +9,13 @@ const crearControladorRegistro = require('./controllers/registroController');
 const crearControladorPerfil = require('./controllers/perfilController');
 const crearControladorCatalogo = require('./controllers/catalogoController');
 const crearControladorAdministracion = require('./controllers/adminController');
+const crearControladorVerificacion = require('./controllers/verificacionController');
 const crearRutasAutenticacion = require('./routes/auth');
 const crearRutasRegistro = require('./routes/registro');
 const crearRutasPerfil = require('./routes/perfil');
 const crearRutasCatalogo = require('./routes/catalogo');
 const crearRutasAdministracion = require('./routes/admin');
+const crearRutasVerificacion = require('./routes/verificacion');
 const errorHandler = require('./middleware/errorHandler');
 
 function crearApp(servicios) {
@@ -30,6 +32,7 @@ function crearApp(servicios) {
   app.use('/api', crearRutasRegistro(crearControladorRegistro(d.registroService, eventos), auth));
   app.use('/api', crearRutasPerfil(crearControladorPerfil(d.perfilService, eventos), auth));
   if (d.catalogoService) app.use('/api', crearRutasCatalogo(crearControladorCatalogo(d.catalogoService)));
+  if (d.ticketService) app.use('/api', crearRutasVerificacion(crearControladorVerificacion(d.ticketService)));
   if (d.adminService) {
     app.use('/api', crearRutasAdministracion(crearControladorAdministracion(d.adminService, d.sesionService, eventos), auth));
   }

@@ -2,17 +2,18 @@ const { PROCESO_CODIGO } = require('../config');
 const ApplicationError = require('../models/applicationError');
 const { generarCodigoPostulante, validarImagenes } = require('../models/postulante');
 
-function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento }) {
+function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento, ticketService = null }) {
   return {
     async obtenerPerfil(id) {
       const postulante = await postulanteDAO.buscarPerfil(id);
       if (!postulante) return null;
       postulante.codigo = generarCodigoPostulante(PROCESO_CODIGO, postulante.id);
-      const [etapas, pago] = await Promise.all([
+      const [etapas, pago, ticket] = await Promise.all([
         etapaDAO.listarPorPostulante(id),
-        pagoDAO.buscarPorPostulante(id)
+        pagoDAO.buscarPorPostulante(id),
+        ticketService ? ticketService.obtenerTicket(id) : null
       ]);
-      return { postulante, etapas, pago };
+      return { postulante, etapas, pago, ticket };
     },
 
     async reenviarDocumentos(id, files) {

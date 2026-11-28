@@ -80,6 +80,7 @@ function adaptar(d) {
         area: p.area ? p.areaCodigo + " · " + p.area : "—",
         turno: p.turno ? p.turno + " · " + fecha(p.fechaExamen) + ", " + p.horaInicio : "—",
         foto: "/api/me/foto?u=" + p.id,
+        ticket: d.ticket || null,
         payRef: pg ? pg.referencia : "",
         payDate: pg ? fecha(pg.fecha) : "",
         payMonto: pg ? pg.monto : "",
@@ -274,6 +275,7 @@ function enter(s) {
         .join("");
 
     renderDocumentos(s);
+    renderTicket(s);
     render();
 }
 
@@ -294,7 +296,11 @@ $("out").onclick = function () {
 
 $("bell").onclick = function () {
     toast(
-        rows[3][4] !== "Pendiente"
+        sesion && sesion.ticket
+            ? "Tu ticket " + sesion.ticket.codigo + " está emitido: aula " + sesion.ticket.aula + ", asiento " + sesion.ticket.asiento + "."
+            : sesion && sesion.estadoDocumentos === "Observado"
+                ? "Admisión observó tus documentos. Revisa la observación y vuelve a enviarlos."
+                : rows[3][4] !== "Pendiente"
             ? "La confirmación de la etapa del ticket está registrada."
             : rows[1][4] === "Validado"
                 ? "Tu pago simulado está registrado. La emisión del ticket sigue pendiente."
@@ -397,9 +403,12 @@ function render() {
         '</td><td><button class="act" data-action="receipt"' +
         (rows[1][4] === "Pendiente" ? " disabled" : "") +
         '>Descargar comprobante</button></td></tr>' +
-        '<tr><td><b>Ticket</b></td><td>Ticket digital<small>Emisión pendiente</small></td><td>—</td><td>' +
+        '<tr><td><b>Ticket</b></td><td>Ticket digital<small>' +
+        (sesion && sesion.ticket ? esc(sesion.ticket.codigo + " · " + sesion.ticket.aula) : "Emisión pendiente") +
+        '</small></td><td>' + esc(rows[3][3]) + '</td><td>' +
         chip(rows[3][4]) +
-        '</td><td><button class="act" disabled>No disponible</button></td></tr>';
+        '</td><td><button class="act" data-action="ticket"' + (sesion && sesion.ticket ? "" : " disabled") +
+        '>' + (sesion && sesion.ticket ? "Ver ticket" : "No disponible") + '</button></td></tr>';
     var ultimaEtapa = rows.slice().reverse().find(function (r) {
         return r[4] !== "Pendiente";
     });
@@ -409,6 +418,12 @@ function render() {
     $("currentStage").textContent = ultimaEtapa
         ? ultimaEtapa[0] + " · " + ultimaEtapa[1]
         : "Sin etapas completadas";
+
+    document.querySelectorAll("[data-action='ticket']").forEach(function (button) {
+        button.onclick = function () {
+            abrirDocumento("ticket");
+        };
+    });
 
     document.querySelectorAll("[data-action='receipt']").forEach(function (button) {
         button.onclick = function () {
@@ -902,3 +917,24 @@ $("docsForm").addEventListener("submit", function (e) {
             boton.disabled = false;
         });
 });
+
+function renderTicket(s) {
+    var t = s.ticket;
+    $("ticketCard").classList.toggle("hidden", !t);
+    if (!t) return;
+    var datos = [
+        ["Código", t.codigo],
+        ["Fecha", fecha(t.fechaExamen) + " · " + t.horaInicio + " h"],
+        ["Pabellón", t.pabellon],
+        ["Aula y asiento", t.aula + " · asiento " + t.asiento],
+        ["Ingreso", t.puerta],
+        ["Puertas", t.horaApertura + " a " + t.horaCierre + " h"]
+    ];
+    $("ticketDatos").innerHTML = datos.map(function (x) {
+        return '<div class="kv"><b>' + esc(x[0]) + "</b><span>" + esc(x[1]) + "</span></div>";
+    }).join("");
+}
+
+$("verTicket").onclick = function () {
+    abrirDocumento("ticket");
+};
