@@ -4,7 +4,7 @@ Sistema web para el proceso de admisión: registro del postulante en tres pasos,
 
 Proyecto del curso **Integrador I: Sistemas Software** (UTP, sede Piura). Los datos institucionales (escuelas, aulas, turnos y montos) son **simulados** a partir de información pública de la UNP.
 
-**Estado:** versión 1.0.0, desplegada en local. La publicación en un hosting está pendiente (ver [docs/HOSTING.md](docs/HOSTING.md)).
+**Estado:** versión 1.0.1, desplegada en local. La publicación en un hosting está pendiente (ver [docs/HOSTING.md](docs/HOSTING.md)).
 
 ## Integrantes y responsabilidades
 

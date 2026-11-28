@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.0.1] - 2026-11-28
+
+### Corregido
+- Contraste en modo oscuro del ID de etapa (P01–P04), de los iconos de los campos de texto y de la barra de ocupación de aulas (DEF-008).
+
 ## [1.0.0] - 2026-11-28
 
 ### Agregado
