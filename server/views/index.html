@@ -267,6 +267,20 @@
             </svg>Este portal registra pagos simulados; no procesa pagos reales ni requiere datos de tarjeta.</div>
         </div>
 
+        <div class="sec card" id="docsCard">
+          <div class="row" style="margin:0 0 8px">
+            <h3>Documentos de identidad</h3><span class="chip c-Pendiente" id="docsEstado">Pendiente</span>
+          </div>
+          <p class="sub" id="docsTexto">La Oficina Central de Admisión revisará tu foto y tu DNI.</p>
+          <form id="docsForm" class="hidden" novalidate>
+            <div class="field"><label for="dFoto">Nueva foto (opcional)</label><input class="plain" id="dFoto" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="field"><label for="dFrente">Nuevo DNI frente (opcional)</label><input class="plain" id="dFrente" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="field"><label for="dReverso">Nuevo DNI reverso (opcional)</label><input class="plain" id="dReverso" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div class="msg" id="docsError"></div>
+            <button class="btn" type="submit">Enviar documentos corregidos</button>
+          </form>
+        </div>
+
         <div class="sec card">
           <h3>Historial de pagos y tickets</h3>
           <p class="sub">Descarga el comprobante del pago simulado y consulta el estado del ticket.</p>

@@ -5,11 +5,16 @@ const crearPostulanteDAO = require('./dao/postulanteDAO');
 const crearPagoDAO = require('./dao/pagoDAO');
 const crearEtapaDAO = require('./dao/etapaDAO');
 const crearCatalogoDAO = require('./dao/catalogoDAO');
+const crearUsuarioDAO = require('./dao/usuarioDAO');
+const crearAdminDAO = require('./dao/adminDAO');
+const crearAuditoriaDAO = require('./dao/auditoriaDAO');
 const crearServicioAutenticacion = require('./services/authService');
 const crearServicioRegistro = require('./services/registroService').crearServicioRegistro;
 const crearServicioPerfil = require('./services/perfilService');
 const crearServicioSesion = require('./services/sesionService');
 const crearServicioCatalogo = require('./services/catalogoService');
+const { crearServicioAdministracion } = require('./services/adminService');
+const { crearServicioEventos } = require('./services/eventosService');
 const crearAlmacenamientoArchivos = require('./infrastructure/almacenamientoArchivos');
 
 function crearServicios() {
@@ -17,6 +22,9 @@ function crearServicios() {
   const pagoDAO = crearPagoDAO(pool);
   const etapaDAO = crearEtapaDAO(pool);
   const catalogoDAO = crearCatalogoDAO(pool);
+  const usuarioDAO = crearUsuarioDAO(pool);
+  const adminDAO = crearAdminDAO(pool);
+  const auditoriaDAO = crearAuditoriaDAO(pool);
   const almacenamiento = crearAlmacenamientoArchivos(UPLOADS_DIR, ARCHIVOS_CLAVE);
   const perfilService = crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento });
   const hasher = bcrypt;
@@ -29,15 +37,28 @@ function crearServicios() {
     hasher,
     montoInscripcion: MONTO_INSCRIPCION
   });
-  const authService = crearServicioAutenticacion({
-    postulanteDAO,
-    perfilService,
-    hasher,
-    hashFalso: bcrypt.hashSync('contrasena-falsa', 10)
-  });
-  const sesionService = crearServicioSesion({ postulanteDAO });
+  const hashFalso = bcrypt.hashSync('contrasena-falsa', 10);
+  const authService = crearServicioAutenticacion({ postulanteDAO, perfilService, hasher, hashFalso });
+  const sesionService = crearServicioSesion({ postulanteDAO, usuarioDAO });
   const catalogoService = crearServicioCatalogo({ catalogoDAO });
-  return { authService, registroService, perfilService, sesionService, catalogoService };
+  const eventosService = crearServicioEventos({ auditoriaDAO });
+  const adminService = crearServicioAdministracion({
+    usuarioDAO,
+    adminDAO,
+    auditoriaDAO,
+    almacenamiento,
+    hasher,
+    hashFalso
+  });
+  return {
+    authService,
+    registroService,
+    perfilService,
+    sesionService,
+    catalogoService,
+    eventosService,
+    adminService
+  };
 }
 
 module.exports = { crearServicios, pool };

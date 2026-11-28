@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS postulantes (
   convocatoria VARCHAR(40) NOT NULL DEFAULT 'Admisión 2027-II',
   modalidad VARCHAR(40) NOT NULL DEFAULT 'Examen ordinario',
   escuela_id SMALLINT UNSIGNED NULL,
+  estado_documentos ENUM('Pendiente','Aprobado','Observado') NOT NULL DEFAULT 'Pendiente',
+  observacion_documentos VARCHAR(300) NULL,
   creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   completado_en DATETIME NULL,
   UNIQUE KEY uq_postulantes_email_personal (email_personal),
@@ -80,6 +82,48 @@ CREATE TABLE IF NOT EXISTS pagos (
   UNIQUE KEY uq_pagos_postulante (postulante_id),
   CONSTRAINT fk_pagos_postulante FOREIGN KEY (postulante_id)
     REFERENCES postulantes (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id SMALLINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nombres VARCHAR(80) NOT NULL,
+  apellidos VARCHAR(80) NOT NULL,
+  email VARCHAR(120) NOT NULL,
+  password_hash VARCHAR(100) NOT NULL,
+  rol ENUM('DIRECTOR','VERIFICADOR','TESORERIA','MESA_AYUDA') NOT NULL,
+  cargo VARCHAR(100) NOT NULL,
+  activo TINYINT(1) NOT NULL DEFAULT 1,
+  sesion_version INT UNSIGNED NOT NULL DEFAULT 0,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_usuarios_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS validaciones (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  postulante_id INT UNSIGNED NOT NULL,
+  usuario_id SMALLINT UNSIGNED NOT NULL,
+  resultado ENUM('Aprobado','Observado') NOT NULL,
+  observacion VARCHAR(300) NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_validaciones_postulante (postulante_id),
+  CONSTRAINT fk_validaciones_postulante FOREIGN KEY (postulante_id)
+    REFERENCES postulantes (id) ON DELETE CASCADE,
+  CONSTRAINT fk_validaciones_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bitácora de auditoría (RNF-09): quién hizo qué y cuándo. Sin claves foráneas para conservar
+-- el historial aunque se elimine un postulante.
+CREATE TABLE IF NOT EXISTS auditoria (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  actor_tipo ENUM('SISTEMA','POSTULANTE','PERSONAL') NOT NULL,
+  actor_id INT UNSIGNED NULL,
+  accion VARCHAR(40) NOT NULL,
+  postulante_id INT UNSIGNED NULL,
+  detalle VARCHAR(300) NULL,
+  ip VARCHAR(45) NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_auditoria_postulante (postulante_id),
+  KEY ix_auditoria_fecha (creado_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS etapas (
