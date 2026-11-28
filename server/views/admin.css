@@ -60,4 +60,5 @@ body { background: var(--bg); }
 }
 @media (prefers-color-scheme: dark) {
   .adm-seccion h3, .adm-volver { color: var(--v); }
+  .barra i { background: var(--v); }
 }

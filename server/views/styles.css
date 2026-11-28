@@ -1019,7 +1019,11 @@ select.plain { width: 100%; appearance: auto; background: var(--card); }
 /* Contraste en modo oscuro para textos que usan el azul institucional */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .act,
-    :root:not([data-theme="light"]) .turno-info { color: var(--v); }
+    :root:not([data-theme="light"]) .turno-info,
+    :root:not([data-theme="light"]) .pid,
+    :root:not([data-theme="light"]) .inp { color: var(--v); }
 }
 :root[data-theme="dark"] .act,
-:root[data-theme="dark"] .turno-info { color: var(--v); }
+:root[data-theme="dark"] .turno-info,
+:root[data-theme="dark"] .pid,
+:root[data-theme="dark"] .inp { color: var(--v); }
