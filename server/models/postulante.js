@@ -44,32 +44,18 @@ function validarDatosBasicos(datos) {
   return campos;
 }
 
-function normalizarDatosCompletos(body = {}, files = {}) {
-  const datos = {
-    dni: String(body.dni || '').trim(),
-    telefono: String(body.telefono || '').trim(),
-    password: String(body.password || '')
-  };
-  const campos = {};
-  if (!/^\d{8}$/.test(datos.dni)) campos.dni = 'El DNI debe tener exactamente 8 dígitos.';
-  if (datos.telefono !== '' && !/^9\d{8}$/.test(datos.telefono)) {
-    campos.telefono = 'El teléfono debe tener 9 dígitos y empezar con 9.';
-  }
-  if (datos.password.length < 8 || Buffer.byteLength(datos.password, 'utf8') > 72) {
-    campos.password = 'La contraseña debe tener al menos 8 caracteres y no superar 72 bytes.';
-  }
+const DOCUMENTOS = [
+  ['foto', 'La foto'],
+  ['dni_frente', 'La foto frontal del DNI'],
+  ['dni_reverso', 'La foto del reverso del DNI']
+];
 
+function validarImagenes(files = {}, campos = {}, todasObligatorias = true) {
   const imagenes = {};
-  const requeridas = [
-    ['foto', 'La foto'],
-    ['dni_frente', 'La foto frontal del DNI'],
-    ['dni_reverso', 'La foto del reverso del DNI']
-  ];
-
-  for (const [campo, etiqueta] of requeridas) {
+  for (const [campo, etiqueta] of DOCUMENTOS) {
     const archivo = files[campo] && files[campo][0];
     if (!archivo) {
-      campos[campo] = `${etiqueta} es obligatoria.`;
+      if (todasObligatorias) campos[campo] = `${etiqueta} es obligatoria.`;
       continue;
     }
     const tipo = detectarTipo(archivo.buffer);
@@ -83,8 +69,34 @@ function normalizarDatosCompletos(body = {}, files = {}) {
     }
     imagenes[campo] = { buffer: archivo.buffer, tipo };
   }
+  return imagenes;
+}
 
+function normalizarDatosCompletos(body = {}, files = {}) {
+  const datos = {
+    dni: String(body.dni || '').trim(),
+    telefono: String(body.telefono || '').trim(),
+    password: String(body.password || ''),
+    escuelaId: Number(body.escuela)
+  };
+  const campos = {};
+  if (!Number.isInteger(datos.escuelaId) || datos.escuelaId <= 0) {
+    campos.escuela = 'Elige la escuela profesional a la que postulas.';
+  }
+  if (!/^\d{8}$/.test(datos.dni)) campos.dni = 'El DNI debe tener exactamente 8 dígitos.';
+  if (datos.telefono !== '' && !/^9\d{8}$/.test(datos.telefono)) {
+    campos.telefono = 'El teléfono debe tener 9 dígitos y empezar con 9.';
+  }
+  if (datos.password.length < 8 || Buffer.byteLength(datos.password, 'utf8') > 72) {
+    campos.password = 'La contraseña debe tener al menos 8 caracteres y no superar 72 bytes.';
+  }
+
+  const imagenes = validarImagenes(files, campos, true);
   return { datos, campos, imagenes };
+}
+
+function generarCodigoPostulante(proceso, id) {
+  return `${proceso}-${String(id).padStart(5, '0')}`;
 }
 
 function generarReferenciaPago(fecha = new Date(), randomInt = crypto.randomInt) {
@@ -95,9 +107,11 @@ function generarReferenciaPago(fecha = new Date(), randomInt = crypto.randomInt)
 
 module.exports = {
   capitalizar,
+  generarCodigoPostulante,
   generarCorreoInstitucional,
   generarReferenciaPago,
   normalizarDatosBasicos,
   validarDatosBasicos,
-  normalizarDatosCompletos
+  normalizarDatosCompletos,
+  validarImagenes
 };

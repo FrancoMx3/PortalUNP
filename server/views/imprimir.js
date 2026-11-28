@@ -120,7 +120,70 @@
     ];
   }
 
-  var GENERADORES = { ficha: ficha, comprobante: comprobante };
+  function ticket(d) {
+    var p = d.postulante;
+    var t = d.ticket;
+    if (!t) {
+      return [encabezado("Ticket de postulante", p.convocatoria),
+        el("p", { class: "aviso", texto: "Tu ticket todavía no fue emitido. Se emite cuando Admisión aprueba tus documentos." })];
+    }
+    var qr = el("div", { class: "qr" });
+    qr.innerHTML = window.QR ? window.QR.svg(t.urlVerificacion, { etiqueta: "QR de verificación del ticket" }) : "";
+    qr.appendChild(el("div", { texto: "Escanea para verificar" }));
+    qr.appendChild(el("div", { texto: "Firma: " + t.firma }));
+
+    return [
+      encabezado("Ticket de postulante", t.convocatoria),
+      el("section", { class: "ticket" }, [
+        el("div", { class: "banda" }, [
+          el("div", {}, [el("span", { texto: "Código de postulante " }), el("b", { texto: t.codigo })]),
+          el("span", { texto: p.modalidad + " · Documento personal e intransferible" })
+        ]),
+        el("div", { class: "cuerpo" }, [
+          el("img", { class: "foto", src: "/api/me/foto", alt: "Foto del postulante" }),
+          el("div", {}, [
+            el("p", { class: "nombre", texto: p.apellidos + ", " + p.nombres }),
+            el("div", { class: "dni", texto: "DNI " + p.dni }),
+            tabla([
+              ["Escuela profesional", p.escuela],
+              ["Facultad", p.facultad],
+              ["Área", p.areaCodigo + " · " + p.area],
+              ["Sede", t.sede]
+            ])
+          ]),
+          qr
+        ]),
+        el("div", { class: "ubicacion" }, [
+          el("div", {}, [el("small", { texto: "Pabellón" }), el("b", { texto: t.pabellon.replace("Pabellón de ", "") })]),
+          el("div", {}, [el("small", { texto: "Aula · piso " + t.piso }), el("b", { texto: t.aula })]),
+          el("div", {}, [el("small", { texto: "Asiento" }), el("b", { texto: String(t.asiento).padStart(2, "0") })]),
+          el("div", {}, [el("small", { texto: "Ingreso" }), el("b", { texto: t.puerta.split(" · ")[0] })])
+        ])
+      ]),
+      el("h2", { texto: "Fecha y horario · " + t.turno }),
+      el("p", { texto: "Domingo " + fechaLarga(t.fechaExamen) + " · " + t.puerta }),
+      el("div", { class: "horario" }, [
+        el("div", {}, ["Apertura de puertas", el("b", { texto: hora(t.horaApertura) })]),
+        el("div", {}, ["Cierre de puertas", el("b", { texto: hora(t.horaCierre) })]),
+        el("div", {}, ["Examen", el("b", { texto: hora(t.horaInicio) + " – " + hora(t.horaFin) })])
+      ]),
+      el("h2", { texto: "Indicaciones para el día del examen" }),
+      el("ul", { class: "reglas" }, [
+        "Presenta este ticket (impreso o en el celular) y tu DNI original físico. Sin DNI no podrás ingresar.",
+        "Llega con anticipación: después del cierre de puertas no se permite el ingreso.",
+        "Lleva lápiz 2B, borrador y tajador. Ingresa sin celular, reloj, audífonos ni dispositivos electrónicos.",
+        "Ocupa solo el aula y el asiento indicados. El personal verificará tu identidad con el código QR.",
+        "Cualquier suplantación o intento de copia anula tu postulación."
+      ].map(function (texto) { return el("li", { texto: texto }); })),
+      el("div", { class: "firma" }, [
+        el("div", { texto: "Emitido el " + t.emitidoEn.replace(" ", " a las ") + " · Verificable en " + t.urlVerificacion.split("/verificar")[0] }),
+        el("div", { class: "sello", texto: "Oficina Central de Admisión · UNP" })
+      ]),
+      pie("Ticket " + t.codigo)
+    ];
+  }
+
+  var GENERADORES = { ficha: ficha, comprobante: comprobante, ticket: ticket };
 
   function mostrar(nodos) {
     hoja.textContent = "";

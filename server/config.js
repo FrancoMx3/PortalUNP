@@ -44,6 +44,7 @@ module.exports = {
   CONVOCATORIA: 'Admisión 2027-II',
   PROCESO_CODIGO: '2027II',
   MODALIDAD: 'Examen ordinario',
+  SEDE_EXAMEN: 'Ciudad Universitaria UNP · Campus Miraflores, Castilla (Piura)',
   JWT_SECRET,
   ARCHIVOS_CLAVE: claveArchivos(),
   TICKET_CLAVE: derivarClave('ticket'),

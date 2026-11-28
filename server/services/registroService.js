@@ -21,6 +21,7 @@ function primerCampo(campos) {
 function crearServicioRegistro({
   postulanteDAO,
   pagoDAO,
+  catalogoDAO,
   perfilService,
   almacenamiento,
   hasher,
@@ -106,6 +107,12 @@ function crearServicioRegistro({
       throw new ApplicationError(400, primerCampo(campos), { campos });
     }
 
+    if (!(await catalogoDAO.buscarEscuela(datos.escuelaId))) {
+      throw new ApplicationError(400, 'La escuela profesional elegida no existe.', {
+        campos: { escuela: 'Elige una escuela profesional de la lista.' }
+      });
+    }
+
     if (await postulanteDAO.buscarPorDNI(datos.dni)) {
       throw new ApplicationError(409, MENSAJE_DATOS_NO_DISPONIBLES);
     }
@@ -131,6 +138,7 @@ function crearServicioRegistro({
         telefono: datos.telefono,
         email,
         passwordHash,
+        escuelaId: datos.escuelaId,
         foto: nombresArchivos.foto,
         dniFrente: nombresArchivos.dni_frente,
         dniReverso: nombresArchivos.dni_reverso

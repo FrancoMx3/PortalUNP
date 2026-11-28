@@ -70,10 +70,17 @@ function adaptar(d) {
         email: p.email,
         emailPersonal: p.emailPersonal,
         tel: telFmt(p.telefono),
+        id: p.id,
+        codigo: p.codigo,
+        estadoDocumentos: p.estadoDocumentos || "Pendiente",
+        observacionDocumentos: p.observacionDocumentos || "",
         conv: p.convocatoria,
-        area: p.area,
-        turno: p.turno,
+        modalidad: p.modalidad,
+        escuela: p.escuela,
+        area: p.area ? p.areaCodigo + " · " + p.area : "—",
+        turno: p.turno ? p.turno + " · " + fecha(p.fechaExamen) + ", " + p.horaInicio : "—",
         foto: "/api/me/foto?u=" + p.id,
+        ticket: d.ticket || null,
         payRef: pg ? pg.referencia : "",
         payDate: pg ? fecha(pg.fecha) : "",
         payMonto: pg ? pg.monto : "",
@@ -244,10 +251,12 @@ function enter(s) {
         ["Teléfono", s.tel],
         ["Correo institucional", s.email],
         ["Correo personal", s.emailPersonal || "—"],
+        ["Código de postulante", s.codigo],
         ["Convocatoria", s.conv],
-        ["Área académica", s.area],
-        ["Turno", s.turno],
-        ["Código postulante", "UNP-" + s.dni.slice(-4) + "-27"]
+        ["Modalidad", s.modalidad],
+        ["Escuela profesional", s.escuela || "—"],
+        ["Área", s.area],
+        ["Turno del examen", s.turno]
     ];
 
     $("sd").innerHTML = d
@@ -265,6 +274,8 @@ function enter(s) {
         })
         .join("");
 
+    renderDocumentos(s);
+    renderTicket(s);
     render();
 }
 
@@ -285,7 +296,11 @@ $("out").onclick = function () {
 
 $("bell").onclick = function () {
     toast(
-        rows[3][4] !== "Pendiente"
+        sesion && sesion.ticket
+            ? "Tu ticket " + sesion.ticket.codigo + " está emitido: aula " + sesion.ticket.aula + ", asiento " + sesion.ticket.asiento + "."
+            : sesion && sesion.estadoDocumentos === "Observado"
+                ? "Admisión observó tus documentos. Revisa la observación y vuelve a enviarlos."
+                : rows[3][4] !== "Pendiente"
             ? "La confirmación de la etapa del ticket está registrada."
             : rows[1][4] === "Validado"
                 ? "Tu pago simulado está registrado. La emisión del ticket sigue pendiente."
@@ -388,9 +403,12 @@ function render() {
         '</td><td><button class="act" data-action="receipt"' +
         (rows[1][4] === "Pendiente" ? " disabled" : "") +
         '>Descargar comprobante</button></td></tr>' +
-        '<tr><td><b>Ticket</b></td><td>Ticket digital<small>Emisión pendiente</small></td><td>—</td><td>' +
+        '<tr><td><b>Ticket</b></td><td>Ticket digital<small>' +
+        (sesion && sesion.ticket ? esc(sesion.ticket.codigo + " · " + sesion.ticket.aula) : "Emisión pendiente") +
+        '</small></td><td>' + esc(rows[3][3]) + '</td><td>' +
         chip(rows[3][4]) +
-        '</td><td><button class="act" disabled>No disponible</button></td></tr>';
+        '</td><td><button class="act" data-action="ticket"' + (sesion && sesion.ticket ? "" : " disabled") +
+        '>' + (sesion && sesion.ticket ? "Ver ticket" : "No disponible") + '</button></td></tr>';
     var ultimaEtapa = rows.slice().reverse().find(function (r) {
         return r[4] !== "Pendiente";
     });
@@ -400,6 +418,12 @@ function render() {
     $("currentStage").textContent = ultimaEtapa
         ? ultimaEtapa[0] + " · " + ultimaEtapa[1]
         : "Sin etapas completadas";
+
+    document.querySelectorAll("[data-action='ticket']").forEach(function (button) {
+        button.onclick = function () {
+            abrirDocumento("ticket");
+        };
+    });
 
     document.querySelectorAll("[data-action='receipt']").forEach(function (button) {
         button.onclick = function () {
@@ -704,13 +728,14 @@ $("rf3").addEventListener("submit", function (e) {
     e.preventDefault();
 
     var a = vD(),
+        es = vEscuela(),
         t = vT(),
         d = vP(),
         f = vImagen("rph", "rphe", "La foto"),
         df = vImagen("rdni_front", "rdni_fronte", "La foto frontal del DNI"),
         db = vImagen("rdni_back", "rdni_backe", "La foto del reverso del DNI");
 
-    if (!(a && t && d && f && df && db)) return;
+    if (!(a && es && t && d && f && df && db)) return;
 
     gen();
 
@@ -720,6 +745,7 @@ $("rf3").addEventListener("submit", function (e) {
     fd.append("dni", $("rd").value);
     fd.append("telefono", $("rt").value);
     fd.append("password", $("rp").value);
+    fd.append("escuela", $("res").value);
     fd.append("foto", $("rph").files[0]);
     fd.append("dni_frente", $("rdni_front").files[0]);
     fd.append("dni_reverso", $("rdni_back").files[0]);
@@ -778,4 +804,137 @@ $("pdfBtn").onclick = function () {
         return;
     }
     abrirDocumento("ficha");
+};
+
+var catalogo = null;
+
+function cargarCatalogo() {
+    api("/api/catalogos")
+        .then(function (c) {
+            catalogo = c;
+            var sel = $("res");
+            sel.textContent = "";
+            var vacia = document.createElement("option");
+            vacia.value = "";
+            vacia.textContent = "Elige tu escuela profesional";
+            sel.appendChild(vacia);
+            c.areas.forEach(function (area) {
+                var grupo = document.createElement("optgroup");
+                grupo.label = "Área " + area.codigo + " · " + area.nombre;
+                area.escuelas.forEach(function (e) {
+                    var op = document.createElement("option");
+                    op.value = e.id;
+                    op.textContent = e.nombre + " (" + e.vacantes + " vacantes)";
+                    grupo.appendChild(op);
+                });
+                sel.appendChild(grupo);
+            });
+        })
+        .catch(function () {
+            $("res").innerHTML = '<option value="">No se pudo cargar la lista. Recarga la página.</option>';
+        });
+}
+
+function areaDeEscuela(id) {
+    if (!catalogo) return null;
+    for (var i = 0; i < catalogo.areas.length; i++) {
+        var area = catalogo.areas[i];
+        for (var j = 0; j < area.escuelas.length; j++) {
+            if (String(area.escuelas[j].id) === String(id)) return { area: area, escuela: area.escuelas[j] };
+        }
+    }
+    return null;
+}
+
+function vEscuela() {
+    var v = $("res").value;
+    var ok = !!v;
+    $("res").classList.toggle("err", !ok);
+    $("res").classList.toggle("ok", ok);
+    $("rese").textContent = ok ? "" : "Elige la escuela profesional a la que postulas.";
+    return ok;
+}
+
+$("res").onchange = function () {
+    vEscuela();
+    var info = areaDeEscuela($("res").value);
+    var caja = $("turnoInfo");
+    if (!info) {
+        caja.classList.add("hidden");
+        return;
+    }
+    caja.textContent = info.escuela.facultad + " · Área " + info.area.codigo + " · " + info.area.turno.nombre +
+        ": " + fecha(info.area.turno.fecha) + ", inicio " + info.area.turno.horaInicio + " h.";
+    caja.classList.remove("hidden");
+};
+
+cargarCatalogo();
+
+var TEXTO_DOCUMENTOS = {
+    Pendiente: "La Oficina Central de Admisión revisará tu foto y tu DNI. Tu ticket se emite cuando los apruebe.",
+    Aprobado: "Tus documentos fueron aprobados.",
+    Observado: "Admisión observó tus documentos. Corrige lo indicado y vuelve a enviarlos."
+};
+
+function renderDocumentos(s) {
+    var estado = s.estadoDocumentos;
+    $("docsEstado").textContent = estado;
+    $("docsEstado").className = "chip c-" + estado;
+    $("docsTexto").textContent = TEXTO_DOCUMENTOS[estado] +
+        (estado === "Observado" && s.observacionDocumentos ? " Observación: " + s.observacionDocumentos : "");
+    $("docsForm").classList.toggle("hidden", estado !== "Observado");
+}
+
+$("docsForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var fd = new FormData();
+    var campos = { dFoto: "foto", dFrente: "dni_frente", dReverso: "dni_reverso" };
+    var hay = false;
+    Object.keys(campos).forEach(function (id) {
+        var archivo = $(id).files[0];
+        if (archivo) {
+            fd.append(campos[id], archivo);
+            hay = true;
+        }
+    });
+    if (!hay) {
+        $("docsError").textContent = "Adjunta al menos una imagen corregida.";
+        return;
+    }
+    $("docsError").textContent = "";
+    var boton = $("docsForm").querySelector("button");
+    boton.disabled = true;
+    api("/api/me/documentos", { method: "PUT", body: fd })
+        .then(function (d) {
+            $("docsForm").reset();
+            enter(adaptar(d));
+            toast("Documentos enviados. Admisión los revisará de nuevo.");
+        })
+        .catch(function (err) {
+            $("docsError").textContent = err.message;
+        })
+        .then(function () {
+            boton.disabled = false;
+        });
+});
+
+function renderTicket(s) {
+    var t = s.ticket;
+    $("ticketCard").classList.toggle("hidden", !t);
+    if (!t) return;
+    var datos = [
+        ["Código", t.codigo],
+        ["Fecha", fecha(t.fechaExamen) + " · " + t.horaInicio + " h"],
+        ["Pabellón", t.pabellon],
+        ["Aula y asiento", t.aula + " · asiento " + t.asiento],
+        ["Ingreso", t.puerta],
+        ["Puertas", t.horaApertura + " a " + t.horaCierre + " h"]
+    ];
+    $("ticketDatos").innerHTML = datos.map(function (x) {
+        return '<div class="kv"><b>' + esc(x[0]) + "</b><span>" + esc(x[1]) + "</span></div>";
+    }).join("");
+}
+
+$("verTicket").onclick = function () {
+    abrirDocumento("ticket");
 };

@@ -2,6 +2,21 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.5.0] - 2026-11-28
+
+### Agregado
+- Escuela profesional en el paso 3 del registro; el área y el turno del examen se derivan de ella (RF-05).
+- Catálogos simulados de turnos, áreas, 29 escuelas profesionales y 14 aulas con aforo.
+- Convocatoria Admisión 2027-II con examen el domingo 21 de marzo de 2027.
+- Ticket digital con código de postulante, pabellón, aula, asiento, puerta, horario y QR firmado (RF-04).
+- Verificación pública del ticket en `/verificar.html` con datos mínimos.
+- Panel del personal (`/admin.html`) con cuatro roles y permisos distintos (RF-07, RF-11).
+- Aprobación u observación de documentos con historial de quién verificó (RF-08, RNF-09).
+- Reenvío de documentos observados desde el panel del postulante.
+- Reportes por área, escuela y ocupación de aulas; exportación CSV (RF-13).
+- Contraseña temporal generada por Mesa de ayuda (RF-02).
+- Bitácora de auditoría de sesiones, verificaciones, tickets y exportaciones.
+
 ## [0.4.0] - 2026-11-28
 
 ### Seguridad
