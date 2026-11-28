@@ -1,5 +1,6 @@
 const fs = require('fs');
-const { PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB } = require('./config');
+const { PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB, VERSION } = require('./config');
+const { logger } = require('./infrastructure/logger');
 
 function validarConfiguracion() {
   const errores = [];
@@ -11,14 +12,15 @@ function validarConfiguracion() {
 }
 
 function iniciarServidor() {
+  const log = logger();
   const errores = validarConfiguracion();
   if (errores.length) {
-    errores.forEach((mensaje) => console.error(mensaje));
+    errores.forEach((mensaje) => log.error('CONFIGURACION_INVALIDA', { tipo: 'excepcion', detalle: mensaje }));
     process.exitCode = 1;
     return null;
   }
   if (DB.user === 'root') {
-    console.warn('Advertencia: la aplicación usa el usuario root de MySQL. Crea un usuario propio antes de publicar.');
+    log.warn('ADVERTENCIA_CONFIGURACION', { detalle: 'La aplicación usa el usuario root de MySQL. Crea un usuario propio antes de publicar.' });
   }
 
   const crearApp = require('./app');
@@ -26,23 +28,45 @@ function iniciarServidor() {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const app = crearApp();
   const server = app.listen(PORT, async () => {
+    log.info('SISTEMA_INICIO', { tipo: 'sistema', version: VERSION, url: `http://localhost:${PORT}`, entorno: IS_PROD ? 'production' : 'development' });
     console.log(`Portal UNP en http://localhost:${PORT}`);
     try {
       await pool.query('SELECT 1');
+      log.info('BD_CONEXION', { tipo: 'sistema', estado: 'ok', base: DB.database });
       console.log('Conexión a MySQL correcta.');
     } catch (error) {
-      console.error('No se pudo conectar a MySQL:', error.message);
+      log.error('BD_CONEXION', { tipo: 'excepcion', estado: 'error', error: error.code || error.message });
       console.error('Revisa los datos DB_* de tu .env y ejecuta "npm run db:init".');
     }
   });
 
   server.on('error', (error) => {
-    if (error.code === 'EADDRINUSE') {
-      console.error(`El puerto ${PORT} ya está en uso. Cierra el otro servidor o cambia PORT en .env.`);
-    } else {
-      console.error('No se pudo iniciar el servidor:', error.message);
-    }
+    const detalle = error.code === 'EADDRINUSE'
+      ? `El puerto ${PORT} ya está en uso. Cierra el otro servidor o cambia PORT en .env.`
+      : error.message;
+    log.error('SISTEMA_ERROR_INICIO', { tipo: 'excepcion', detalle });
     process.exitCode = 1;
+  });
+
+  function detener(senal) {
+    log.info('SISTEMA_DETENIDO', { tipo: 'sistema', senal });
+    server.close(() => {
+      pool.end().catch(() => {}).finally(() => {
+        log.cerrar();
+        process.exit(0);
+      });
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  }
+  process.on('SIGINT', () => detener('SIGINT'));
+  process.on('SIGTERM', () => detener('SIGTERM'));
+  process.on('unhandledRejection', (motivo) => {
+    log.error('EXCEPCION_NO_CONTROLADA', { tipo: 'excepcion', error: String(motivo && motivo.message ? motivo.message : motivo) });
+  });
+  process.on('uncaughtException', (error) => {
+    log.error('EXCEPCION_NO_CONTROLADA', { tipo: 'excepcion', error: error.message, pila: String(error.stack).split('\n').slice(0, 6).join(' | ') });
+    log.cerrar();
+    process.exit(1);
   });
   return server;
 }
