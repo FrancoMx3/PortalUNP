@@ -1,16 +1,20 @@
 {
   "name": "portal-unp",
   "version": "0.5.0",
-  "description": "Portal Académico UNP - Admisión (Node.js + Express + MySQL)",
+  "description": "Portal de Admisión de la Universidad Nacional de Piura (Node.js + Express + MySQL)",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
     "test": "node --test",
+    "test:cobertura": "node --test --experimental-test-coverage",
     "db:init": "node server/db/init.js",
-    "db:reset": "node server/db/init.js --reset"
+    "db:reset": "node server/db/init.js --reset",
+    "usuario:crear": "node server/db/crearUsuario.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
@@ -20,5 +24,10 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.0",
     "mysql2": "^3.11.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FrancoMx3/PortalUNP.git"
+  },
+  "private": true
 }
