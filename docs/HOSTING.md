@@ -1,6 +1,6 @@
 # Guía de publicación en un hosting
 
-**Estado actual:** el portal funciona en local (`http://localhost:3000`). La publicación en internet está **pendiente**. Esta guía describe cómo hacerla con los cambios de la versión 1.0.0.
+**Estado actual:** el portal funciona en local (`http://localhost:3000`). La publicación en internet está **pendiente**. Esta guía describe cómo hacerla con los cambios de la versión 1.0.1.
 
 ## 1. Qué necesita el portal
 
