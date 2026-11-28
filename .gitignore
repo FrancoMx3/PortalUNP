@@ -1,0 +1,27 @@
+# Dependencias
+node_modules/
+
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+
+# Archivos subidos por los postulantes (cifrados, nunca se versionan)
+uploads/*
+!uploads/.gitkeep
+
+# Registros de la aplicación
+logs/*
+!logs/.gitkeep
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Reportes de cobertura y temporales
+coverage/
+*.log
