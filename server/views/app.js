@@ -70,9 +70,13 @@ function adaptar(d) {
         email: p.email,
         emailPersonal: p.emailPersonal,
         tel: telFmt(p.telefono),
+        id: p.id,
+        codigo: p.codigo,
         conv: p.convocatoria,
-        area: p.area,
-        turno: p.turno,
+        modalidad: p.modalidad,
+        escuela: p.escuela,
+        area: p.area ? p.areaCodigo + " · " + p.area : "—",
+        turno: p.turno ? p.turno + " · " + fecha(p.fechaExamen) + ", " + p.horaInicio : "—",
         foto: "/api/me/foto?u=" + p.id,
         payRef: pg ? pg.referencia : "",
         payDate: pg ? fecha(pg.fecha) : "",
@@ -244,10 +248,12 @@ function enter(s) {
         ["Teléfono", s.tel],
         ["Correo institucional", s.email],
         ["Correo personal", s.emailPersonal || "—"],
+        ["Código de postulante", s.codigo],
         ["Convocatoria", s.conv],
-        ["Área académica", s.area],
-        ["Turno", s.turno],
-        ["Código postulante", "UNP-" + s.dni.slice(-4) + "-27"]
+        ["Modalidad", s.modalidad],
+        ["Escuela profesional", s.escuela || "—"],
+        ["Área", s.area],
+        ["Turno del examen", s.turno]
     ];
 
     $("sd").innerHTML = d
@@ -704,13 +710,14 @@ $("rf3").addEventListener("submit", function (e) {
     e.preventDefault();
 
     var a = vD(),
+        es = vEscuela(),
         t = vT(),
         d = vP(),
         f = vImagen("rph", "rphe", "La foto"),
         df = vImagen("rdni_front", "rdni_fronte", "La foto frontal del DNI"),
         db = vImagen("rdni_back", "rdni_backe", "La foto del reverso del DNI");
 
-    if (!(a && t && d && f && df && db)) return;
+    if (!(a && es && t && d && f && df && db)) return;
 
     gen();
 
@@ -720,6 +727,7 @@ $("rf3").addEventListener("submit", function (e) {
     fd.append("dni", $("rd").value);
     fd.append("telefono", $("rt").value);
     fd.append("password", $("rp").value);
+    fd.append("escuela", $("res").value);
     fd.append("foto", $("rph").files[0]);
     fd.append("dni_frente", $("rdni_front").files[0]);
     fd.append("dni_reverso", $("rdni_back").files[0]);
@@ -779,3 +787,67 @@ $("pdfBtn").onclick = function () {
     }
     abrirDocumento("ficha");
 };
+
+var catalogo = null;
+
+function cargarCatalogo() {
+    api("/api/catalogos")
+        .then(function (c) {
+            catalogo = c;
+            var sel = $("res");
+            sel.textContent = "";
+            var vacia = document.createElement("option");
+            vacia.value = "";
+            vacia.textContent = "Elige tu escuela profesional";
+            sel.appendChild(vacia);
+            c.areas.forEach(function (area) {
+                var grupo = document.createElement("optgroup");
+                grupo.label = "Área " + area.codigo + " · " + area.nombre;
+                area.escuelas.forEach(function (e) {
+                    var op = document.createElement("option");
+                    op.value = e.id;
+                    op.textContent = e.nombre + " (" + e.vacantes + " vacantes)";
+                    grupo.appendChild(op);
+                });
+                sel.appendChild(grupo);
+            });
+        })
+        .catch(function () {
+            $("res").innerHTML = '<option value="">No se pudo cargar la lista. Recarga la página.</option>';
+        });
+}
+
+function areaDeEscuela(id) {
+    if (!catalogo) return null;
+    for (var i = 0; i < catalogo.areas.length; i++) {
+        var area = catalogo.areas[i];
+        for (var j = 0; j < area.escuelas.length; j++) {
+            if (String(area.escuelas[j].id) === String(id)) return { area: area, escuela: area.escuelas[j] };
+        }
+    }
+    return null;
+}
+
+function vEscuela() {
+    var v = $("res").value;
+    var ok = !!v;
+    $("res").classList.toggle("err", !ok);
+    $("res").classList.toggle("ok", ok);
+    $("rese").textContent = ok ? "" : "Elige la escuela profesional a la que postulas.";
+    return ok;
+}
+
+$("res").onchange = function () {
+    vEscuela();
+    var info = areaDeEscuela($("res").value);
+    var caja = $("turnoInfo");
+    if (!info) {
+        caja.classList.add("hidden");
+        return;
+    }
+    caja.textContent = info.escuela.facultad + " · Área " + info.area.codigo + " · " + info.area.turno.nombre +
+        ": " + fecha(info.area.turno.fecha) + ", inicio " + info.area.turno.horaInicio + " h.";
+    caja.classList.remove("hidden");
+};
+
+cargarCatalogo();

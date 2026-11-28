@@ -29,7 +29,7 @@ function cabecerasSeguridad({ produccion = IS_PROD } = {}) {
     if (produccion) {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
-    if (req.path.startsWith('/api/')) {
+    if (req.path.startsWith('/api/') && req.path !== '/api/catalogos') {
       res.setHeader('Cache-Control', 'no-store');
     }
     next();

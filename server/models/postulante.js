@@ -48,9 +48,13 @@ function normalizarDatosCompletos(body = {}, files = {}) {
   const datos = {
     dni: String(body.dni || '').trim(),
     telefono: String(body.telefono || '').trim(),
-    password: String(body.password || '')
+    password: String(body.password || ''),
+    escuelaId: Number(body.escuela)
   };
   const campos = {};
+  if (!Number.isInteger(datos.escuelaId) || datos.escuelaId <= 0) {
+    campos.escuela = 'Elige la escuela profesional a la que postulas.';
+  }
   if (!/^\d{8}$/.test(datos.dni)) campos.dni = 'El DNI debe tener exactamente 8 dígitos.';
   if (datos.telefono !== '' && !/^9\d{8}$/.test(datos.telefono)) {
     campos.telefono = 'El teléfono debe tener 9 dígitos y empezar con 9.';
@@ -87,6 +91,10 @@ function normalizarDatosCompletos(body = {}, files = {}) {
   return { datos, campos, imagenes };
 }
 
+function generarCodigoPostulante(proceso, id) {
+  return `${proceso}-${String(id).padStart(5, '0')}`;
+}
+
 function generarReferenciaPago(fecha = new Date(), randomInt = crypto.randomInt) {
   const dosDigitos = (numero) => String(numero).padStart(2, '0');
   const dia = `${dosDigitos(fecha.getMonth() + 1)}${dosDigitos(fecha.getDate())}`;
@@ -95,6 +103,7 @@ function generarReferenciaPago(fecha = new Date(), randomInt = crypto.randomInt)
 
 module.exports = {
   capitalizar,
+  generarCodigoPostulante,
   generarCorreoInstitucional,
   generarReferenciaPago,
   normalizarDatosBasicos,

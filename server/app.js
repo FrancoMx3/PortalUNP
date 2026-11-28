@@ -6,9 +6,11 @@ const { crearMiddlewareAuth } = require('./middleware/auth');
 const crearControladorAutenticacion = require('./controllers/authController');
 const crearControladorRegistro = require('./controllers/registroController');
 const crearControladorPerfil = require('./controllers/perfilController');
+const crearControladorCatalogo = require('./controllers/catalogoController');
 const crearRutasAutenticacion = require('./routes/auth');
 const crearRutasRegistro = require('./routes/registro');
 const crearRutasPerfil = require('./routes/perfil');
+const crearRutasCatalogo = require('./routes/catalogo');
 const errorHandler = require('./middleware/errorHandler');
 
 function crearApp(servicios) {
@@ -25,6 +27,7 @@ function crearApp(servicios) {
   ));
   app.use('/api', crearRutasRegistro(crearControladorRegistro(dependencias.registroService), auth));
   app.use('/api', crearRutasPerfil(crearControladorPerfil(dependencias.perfilService), auth));
+  app.use('/api', crearRutasCatalogo(crearControladorCatalogo(dependencias.catalogoService)));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
   app.use(express.static(VIEWS_DIR));
   app.use(errorHandler);
