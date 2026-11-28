@@ -2,6 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.0.0] - 2026-11-28
+
+### Agregado
+- Logs estructurados en `logs/portalunp-AAAA-MM-DD.log` con inicio del sistema, conexión a MySQL, sesiones, advertencias, errores, excepciones y operaciones (S16).
+- Registro de cada solicitud a la API con estado y duración.
+- `GET /api/salud` para monitorear la aplicación y la base de datos.
+- Guía de publicación en hosting (`docs/HOSTING.md`) y `npm run usuario:crear` para producción.
+- `npm run test:cobertura`.
+
+### Cambiado
+- README con responsables por módulo, usuarios de prueba, API, seguridad y monitoreo.
+- Contraste de botones y títulos en modo oscuro.
+- `main` contiene la versión estable; cada versión anterior queda como etiqueta en su historial y las ramas `version2` a `version3` se retiran.
+
 ## [0.5.0] - 2026-11-28
 
 ### Agregado

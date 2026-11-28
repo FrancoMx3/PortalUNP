@@ -122,6 +122,7 @@ test('el panel del personal exige sesión, respeta los permisos del rol y la ver
     perfilService: {},
     catalogoService: { obtenerCatalogo: async () => ({ convocatoria: 'Admisión 2027-II', areas: [] }) },
     ticketService: { verificar: async (codigo) => ({ valido: false, motivo: `sin ${codigo}` }) },
+    saludService: { estado: async () => ({ estado: 'ok', version: '1.0.0', bd: { estado: 'ok' } }) },
     adminService: {
       iniciarSesion: async () => ({ id: 3, version: 0, usuario: { id: 3, rol: 'TESORERIA', permisos: ['ver_postulantes'] } }),
       perfilUsuario: (u) => ({ id: u.id, rol: u.rol }),
@@ -135,6 +136,10 @@ test('el panel del personal exige sesión, respeta los permisos del rol y la ver
   const base = `http://127.0.0.1:${server.address().port}`;
 
   assert.equal((await fetch(`${base}/api/admin/me`)).status, 401);
+
+  const salud = await fetch(`${base}/api/salud`);
+  assert.equal(salud.status, 200);
+  assert.equal((await salud.json()).bd.estado, 'ok');
 
   const catalogo = await fetch(`${base}/api/catalogos`);
   assert.equal(catalogo.status, 200);

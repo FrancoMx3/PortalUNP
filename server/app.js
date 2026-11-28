@@ -16,7 +16,10 @@ const crearRutasPerfil = require('./routes/perfil');
 const crearRutasCatalogo = require('./routes/catalogo');
 const crearRutasAdministracion = require('./routes/admin');
 const crearRutasVerificacion = require('./routes/verificacion');
+const crearRutasSalud = require('./routes/salud');
+const registroSolicitudes = require('./middleware/registroSolicitudes');
 const errorHandler = require('./middleware/errorHandler');
+const { logger } = require('./infrastructure/logger');
 
 function crearApp(servicios) {
   const d = servicios || require('./container').crearServicios();
@@ -25,9 +28,11 @@ function crearApp(servicios) {
   const app = express();
   app.disable('x-powered-by');
   if (TRUST_PROXY) app.set('trust proxy', TRUST_PROXY);
+  app.use(registroSolicitudes(d.logger || logger()));
   app.use(cabecerasSeguridad());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  if (d.saludService) app.use('/api', crearRutasSalud(d.saludService));
   app.use('/api', crearRutasAutenticacion(crearControladorAutenticacion(d.authService, d.sesionService, eventos)));
   app.use('/api', crearRutasRegistro(crearControladorRegistro(d.registroService, eventos), auth));
   app.use('/api', crearRutasPerfil(crearControladorPerfil(d.perfilService, eventos), auth));

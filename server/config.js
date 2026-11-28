@@ -7,7 +7,7 @@ require('dotenv').config({ path: path.join(ROOT, '.env') });
 const { version: VERSION } = require('../package.json');
 
 const IS_PROD = process.env.NODE_ENV === 'production';
-const IS_TEST = process.env.NODE_ENV === 'test';
+const IS_TEST = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
 
