@@ -1,5 +1,6 @@
 const multer = require('multer');
 const ApplicationError = require('../models/applicationError');
+const { logger } = require('../infrastructure/logger');
 
 function errorHandler(error, req, res, next) {
   if (res.headersSent) return next(error);
@@ -18,7 +19,13 @@ function errorHandler(error, req, res, next) {
   if (error instanceof ApplicationError) {
     return res.status(error.status).json({ error: error.message, ...error.details });
   }
-  console.error(error);
+  logger().error('EXCEPCION', {
+    tipo: 'excepcion',
+    ruta: req.originalUrl.split('?')[0],
+    error: error.message,
+    codigo: error.code,
+    pila: error.stack ? error.stack.split('\n').slice(0, 6).join(' | ') : undefined
+  });
   return res.status(500).json({ error: 'Error interno del servidor.' });
 }
 

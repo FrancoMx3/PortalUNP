@@ -1,7 +1,9 @@
 const bcrypt = require('bcryptjs');
 const {
-  MONTO_INSCRIPCION, UPLOADS_DIR, ARCHIVOS_CLAVE, TICKET_CLAVE, BASE_URL, PROCESO_CODIGO, CONVOCATORIA, SEDE_EXAMEN
+  MONTO_INSCRIPCION, UPLOADS_DIR, ARCHIVOS_CLAVE, TICKET_CLAVE, BASE_URL, PROCESO_CODIGO, CONVOCATORIA, SEDE_EXAMEN,
+  VERSION
 } = require('./config');
+const { logger } = require('./infrastructure/logger');
 const pool = require('./db/pool');
 const crearPostulanteDAO = require('./dao/postulanteDAO');
 const crearPagoDAO = require('./dao/pagoDAO');
@@ -19,6 +21,7 @@ const crearServicioCatalogo = require('./services/catalogoService');
 const { crearServicioAdministracion } = require('./services/adminService');
 const { crearServicioEventos } = require('./services/eventosService');
 const crearServicioTicket = require('./services/ticketService');
+const crearServicioSalud = require('./services/saludService');
 const crearAlmacenamientoArchivos = require('./infrastructure/almacenamientoArchivos');
 
 function crearServicios() {
@@ -54,7 +57,8 @@ function crearServicios() {
   const authService = crearServicioAutenticacion({ postulanteDAO, perfilService, hasher, hashFalso });
   const sesionService = crearServicioSesion({ postulanteDAO, usuarioDAO });
   const catalogoService = crearServicioCatalogo({ catalogoDAO });
-  const eventosService = crearServicioEventos({ auditoriaDAO });
+  const eventosService = crearServicioEventos({ auditoriaDAO, logger: logger() });
+  const saludService = crearServicioSalud({ comprobarBD: () => pool.query('SELECT 1'), version: VERSION });
   const adminService = crearServicioAdministracion({
     usuarioDAO,
     adminDAO,
@@ -72,7 +76,8 @@ function crearServicios() {
     catalogoService,
     eventosService,
     adminService,
-    ticketService
+    ticketService,
+    saludService
   };
 }
 
