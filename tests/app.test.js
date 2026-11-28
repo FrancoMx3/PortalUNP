@@ -104,3 +104,65 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
   assert.equal(desconocida.status, 404);
   assert.deepEqual(await desconocida.json(), { error: 'Ruta no encontrada.' });
 });
+
+test('el panel del personal exige sesión, respeta los permisos del rol y la verificación del QR es pública', async (context) => {
+  const usuarios = { 3: { id: 3, nombres: 'Ivan Yamil', apellidos: 'Jaramillo Nuñez', rol: 'TESORERIA', activo: 1, sesion_version: 0 } };
+  const app = crearApp({
+    sesionService: {
+      versionPostulante: async () => null,
+      cerrarSesionPostulante: async () => {},
+      personalVigente: async (id, version) => {
+        const u = usuarios[id];
+        return u && u.sesion_version === version ? u : null;
+      },
+      cerrarSesionPersonal: async (id) => { usuarios[id].sesion_version += 1; }
+    },
+    authService: {},
+    registroService: {},
+    perfilService: {},
+    catalogoService: { obtenerCatalogo: async () => ({ convocatoria: 'Admisión 2027-II', areas: [] }) },
+    ticketService: { verificar: async (codigo) => ({ valido: false, motivo: `sin ${codigo}` }) },
+    adminService: {
+      iniciarSesion: async () => ({ id: 3, version: 0, usuario: { id: 3, rol: 'TESORERIA', permisos: ['ver_postulantes'] } }),
+      perfilUsuario: (u) => ({ id: u.id, rol: u.rol }),
+      listarPostulantes: async () => ({ total: 0, pagina: 1, porPagina: 20, filas: [] }),
+      verificarDocumentos: async () => { throw new Error('no debería llamarse'); }
+    }
+  });
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  context.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  assert.equal((await fetch(`${base}/api/admin/me`)).status, 401);
+
+  const catalogo = await fetch(`${base}/api/catalogos`);
+  assert.equal(catalogo.status, 200);
+  assert.equal((await catalogo.json()).convocatoria, 'Admisión 2027-II');
+
+  const verificacion = await fetch(`${base}/api/verificar?c=2027II-00001&f=0000000000000000`);
+  assert.equal(verificacion.status, 200);
+  assert.equal((await verificacion.json()).valido, false);
+
+  const login = await fetch(`${base}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'ijaramillo@unp.edu.pe', password: 'x' })
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.match(cookie, /^personal=/);
+
+  const lista = await fetch(`${base}/api/admin/postulantes`, { headers: { Cookie: cookie } });
+  assert.equal(lista.status, 200);
+
+  const verificar = await fetch(`${base}/api/admin/postulantes/7/verificacion`, {
+    method: 'POST',
+    headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resultado: 'Aprobado' })
+  });
+  assert.equal(verificar.status, 403);
+
+  await fetch(`${base}/api/admin/logout`, { method: 'POST', headers: { Cookie: cookie } });
+  assert.equal((await fetch(`${base}/api/admin/me`, { headers: { Cookie: cookie } })).status, 401);
+});
