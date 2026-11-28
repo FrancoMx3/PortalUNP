@@ -1,6 +1,6 @@
 {
   "name": "portal-unp",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Portal de Admisión de la Universidad Nacional de Piura (Node.js + Express + MySQL)",
   "main": "server/server.js",
   "scripts": {
