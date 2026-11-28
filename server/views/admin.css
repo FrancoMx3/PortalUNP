@@ -58,3 +58,6 @@ body { background: var(--bg); }
   .adm-docs { grid-template-columns: 1fr; }
   .adm-tabs { margin-left: 0; }
 }
+@media (prefers-color-scheme: dark) {
+  .adm-seccion h3, .adm-volver { color: var(--v); }
+}
