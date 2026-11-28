@@ -44,6 +44,34 @@ function validarDatosBasicos(datos) {
   return campos;
 }
 
+const DOCUMENTOS = [
+  ['foto', 'La foto'],
+  ['dni_frente', 'La foto frontal del DNI'],
+  ['dni_reverso', 'La foto del reverso del DNI']
+];
+
+function validarImagenes(files = {}, campos = {}, todasObligatorias = true) {
+  const imagenes = {};
+  for (const [campo, etiqueta] of DOCUMENTOS) {
+    const archivo = files[campo] && files[campo][0];
+    if (!archivo) {
+      if (todasObligatorias) campos[campo] = `${etiqueta} es obligatoria.`;
+      continue;
+    }
+    const tipo = detectarTipo(archivo.buffer);
+    if (!TIPOS_PERMITIDOS.includes(tipo)) {
+      campos[campo] = `${etiqueta} debe ser JPG, PNG o WEBP.`;
+      continue;
+    }
+    if (archivo.size > MAX_BYTES) {
+      campos[campo] = `${etiqueta} no debe superar 5 MB.`;
+      continue;
+    }
+    imagenes[campo] = { buffer: archivo.buffer, tipo };
+  }
+  return imagenes;
+}
+
 function normalizarDatosCompletos(body = {}, files = {}) {
   const datos = {
     dni: String(body.dni || '').trim(),
@@ -63,31 +91,7 @@ function normalizarDatosCompletos(body = {}, files = {}) {
     campos.password = 'La contraseña debe tener al menos 8 caracteres y no superar 72 bytes.';
   }
 
-  const imagenes = {};
-  const requeridas = [
-    ['foto', 'La foto'],
-    ['dni_frente', 'La foto frontal del DNI'],
-    ['dni_reverso', 'La foto del reverso del DNI']
-  ];
-
-  for (const [campo, etiqueta] of requeridas) {
-    const archivo = files[campo] && files[campo][0];
-    if (!archivo) {
-      campos[campo] = `${etiqueta} es obligatoria.`;
-      continue;
-    }
-    const tipo = detectarTipo(archivo.buffer);
-    if (!TIPOS_PERMITIDOS.includes(tipo)) {
-      campos[campo] = `${etiqueta} debe ser JPG, PNG o WEBP.`;
-      continue;
-    }
-    if (archivo.size > MAX_BYTES) {
-      campos[campo] = `${etiqueta} no debe superar 5 MB.`;
-      continue;
-    }
-    imagenes[campo] = { buffer: archivo.buffer, tipo };
-  }
-
+  const imagenes = validarImagenes(files, campos, true);
   return { datos, campos, imagenes };
 }
 
@@ -108,5 +112,6 @@ module.exports = {
   generarReferenciaPago,
   normalizarDatosBasicos,
   validarDatosBasicos,
-  normalizarDatosCompletos
+  normalizarDatosCompletos,
+  validarImagenes
 };

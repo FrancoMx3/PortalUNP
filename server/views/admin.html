@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="img/EscudoUNP.png" type="image/png">
+  <title>Panel de Admisión · Universidad Nacional de Piura</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+  <section id="acceso" class="adm-acceso">
+    <div class="card adm-login">
+      <div class="adm-marca"><img src="img/EscudoUNP.png" alt="Escudo UNP">
+        <div><b>Oficina Central de Admisión</b><span>Panel del personal · Admisión 2027-II</span></div>
+      </div>
+      <form id="formAcceso" novalidate>
+        <div class="field"><label for="admEmail">Correo institucional</label>
+          <input class="plain" id="admEmail" type="email" placeholder="usuario@unp.edu.pe" autocomplete="username">
+        </div>
+        <div class="field"><label for="admClave">Contraseña</label>
+          <input class="plain" id="admClave" type="password" autocomplete="current-password">
+        </div>
+        <div class="msg" id="accesoError"></div>
+        <button class="btn" type="submit">Ingresar</button>
+      </form>
+      <a class="adm-volver" href="/">Ir al portal del postulante</a>
+    </div>
+  </section>
+
+  <section id="panel" class="hidden">
+    <header class="adm-top">
+      <div class="adm-marca"><img src="img/EscudoUNP.png" alt="">
+        <div><b>Panel de Admisión</b><span id="admUsuario">—</span></div>
+      </div>
+      <nav class="adm-tabs" id="tabs">
+        <button type="button" data-tab="postulantes" class="on">Postulantes</button>
+        <button type="button" data-tab="reportes" data-permiso="ver_reportes">Reportes</button>
+        <button type="button" data-tab="auditoria" data-permiso="ver_auditoria">Auditoría</button>
+      </nav>
+      <button type="button" class="adm-salir" id="salir">Cerrar sesión</button>
+    </header>
+
+    <main class="adm-main">
+      <section id="tab-postulantes">
+        <div class="adm-filtros">
+          <input class="plain" id="fTexto" placeholder="Buscar por DNI, nombre o correo" maxlength="60">
+          <select class="plain" id="fEstado">
+            <option value="">Todos los documentos</option>
+            <option>Pendiente</option>
+            <option>Observado</option>
+            <option>Aprobado</option>
+          </select>
+          <select class="plain" id="fArea">
+            <option value="">Todas las áreas</option>
+            <option value="A">Área A</option>
+            <option value="B">Área B</option>
+            <option value="C">Área C</option>
+            <option value="D">Área D</option>
+          </select>
+          <button type="button" class="btn adm-btn" id="buscar">Buscar</button>
+        </div>
+        <div class="card adm-tabla">
+          <table>
+            <thead>
+              <tr><th>Código</th><th>Postulante</th><th>DNI</th><th>Escuela</th><th>Documentos</th><th>Registro</th></tr>
+            </thead>
+            <tbody id="listaPostulantes"></tbody>
+          </table>
+          <div class="adm-paginas"><button type="button" id="prev">Anterior</button><span id="paginaInfo"></span><button type="button" id="next">Siguiente</button></div>
+        </div>
+      </section>
+
+      <section id="tab-reportes" class="hidden">
+        <div class="adm-acciones"><button type="button" class="btn adm-btn" id="exportar" data-permiso="exportar">Exportar postulantes (CSV)</button></div>
+        <div class="adm-cards" id="resumen"></div>
+        <div class="adm-grid2">
+          <div class="card adm-tabla"><h3>Postulantes por área</h3><table><thead><tr><th>Área</th><th>Turno</th><th>Vacantes</th><th>Postulantes</th></tr></thead><tbody id="repArea"></tbody></table></div>
+          <div class="card adm-tabla"><h3>Ocupación de aulas</h3><table><thead><tr><th>Turno</th><th>Aula</th><th>Pabellón</th><th>Ocupación</th></tr></thead><tbody id="repAulas"></tbody></table></div>
+        </div>
+        <div class="card adm-tabla"><h3>Postulantes por escuela</h3><table><thead><tr><th>Escuela</th><th>Área</th><th>Vacantes</th><th>Postulantes</th></tr></thead><tbody id="repEscuela"></tbody></table></div>
+      </section>
+
+      <section id="tab-auditoria" class="hidden">
+        <div class="card adm-tabla">
+          <table><thead><tr><th>Fecha</th><th>Actor</th><th>Acción</th><th>Postulante</th><th>Detalle</th><th>IP</th></tr></thead><tbody id="listaAuditoria"></tbody></table>
+        </div>
+      </section>
+    </main>
+
+    <div class="adm-detalle hidden" id="detalle" role="dialog" aria-modal="true" aria-labelledby="detTitulo">
+      <div class="adm-detalle-caja card">
+        <div class="adm-detalle-top"><h2 id="detTitulo">Postulante</h2><button type="button" id="cerrarDetalle" aria-label="Cerrar">✕</button></div>
+        <div id="detCuerpo"></div>
+      </div>
+    </div>
+  </section>
+  <div class="toast hidden" id="toast"></div>
+  <script src="admin.js"></script>
+</body>
+
+</html>

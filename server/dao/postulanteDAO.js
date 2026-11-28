@@ -109,6 +109,7 @@ function crearPostulanteDAO(pool) {
       const [filas] = await pool.execute(
         `SELECT p.id, p.dni, p.nombres, p.apellidos, p.telefono, p.email,
                 p.email_personal AS emailPersonal, p.convocatoria, p.modalidad,
+                p.estado_documentos AS estadoDocumentos, p.observacion_documentos AS observacionDocumentos,
                 e.nombre AS escuela, e.facultad, a.codigo AS areaCodigo, a.nombre AS area,
                 t.codigo AS turnoCodigo, t.nombre AS turno,
                 DATE_FORMAT(t.fecha_examen, '%Y-%m-%d') AS fechaExamen,
@@ -124,6 +125,33 @@ function crearPostulanteDAO(pool) {
         [id]
       );
       return filas[0] || null;
+    },
+
+    async buscarDocumentos(id) {
+      const [filas] = await pool.execute(
+        `SELECT estado_documentos AS estado, foto_archivo AS foto,
+                dni_frente_archivo AS dni_frente, dni_reverso_archivo AS dni_reverso
+           FROM postulantes WHERE id = ? AND registro_completo = 1`,
+        [id]
+      );
+      return filas[0] || null;
+    },
+
+    async reemplazarDocumentos(id, archivos) {
+      const columnas = { foto: 'foto_archivo', dni_frente: 'dni_frente_archivo', dni_reverso: 'dni_reverso_archivo' };
+      const asignaciones = [];
+      const valores = [];
+      for (const [campo, nombre] of Object.entries(archivos)) {
+        asignaciones.push(`${columnas[campo]} = ?`);
+        valores.push(nombre);
+      }
+      const [resultado] = await pool.execute(
+        `UPDATE postulantes
+            SET ${asignaciones.join(', ')}, estado_documentos = 'Pendiente', observacion_documentos = NULL
+          WHERE id = ? AND estado_documentos = 'Observado'`,
+        [...valores, id]
+      );
+      return resultado.affectedRows === 1;
     },
 
     async buscarFoto(id) {

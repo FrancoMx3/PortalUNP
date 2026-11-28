@@ -1007,3 +1007,7 @@ td small {
 /* Escuela profesional y turno */
 select.plain { width: 100%; appearance: auto; background: var(--card); }
 .turno-info { margin-top: 8px; background: var(--soft); color: var(--navy); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; line-height: 1.45; }
+
+.c-Aprobado { background: var(--okbg); color: var(--ok); }
+.c-Observado { background: #fde8e8; color: #b42318; }
+.c-Vigente { background: var(--vbg); color: var(--v); }

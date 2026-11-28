@@ -9,6 +9,13 @@ const login = rateLimit({
   message: { error: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }
 });
 
+const loginPersonal = rateLimit({
+  ...base,
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: { error: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' }
+});
+
 const registro = rateLimit({
   ...base,
   windowMs: 60 * 60 * 1000,
@@ -16,4 +23,11 @@ const registro = rateLimit({
   message: { error: 'Demasiadas solicitudes desde esta red. Inténtalo más tarde.' }
 });
 
-module.exports = { login, registro };
+const verificacion = rateLimit({
+  ...base,
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  message: { error: 'Demasiadas consultas. Inténtalo más tarde.' }
+});
+
+module.exports = { login, loginPersonal, registro, verificacion };

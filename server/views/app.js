@@ -72,6 +72,8 @@ function adaptar(d) {
         tel: telFmt(p.telefono),
         id: p.id,
         codigo: p.codigo,
+        estadoDocumentos: p.estadoDocumentos || "Pendiente",
+        observacionDocumentos: p.observacionDocumentos || "",
         conv: p.convocatoria,
         modalidad: p.modalidad,
         escuela: p.escuela,
@@ -271,6 +273,7 @@ function enter(s) {
         })
         .join("");
 
+    renderDocumentos(s);
     render();
 }
 
@@ -851,3 +854,51 @@ $("res").onchange = function () {
 };
 
 cargarCatalogo();
+
+var TEXTO_DOCUMENTOS = {
+    Pendiente: "La Oficina Central de Admisión revisará tu foto y tu DNI. Tu ticket se emite cuando los apruebe.",
+    Aprobado: "Tus documentos fueron aprobados.",
+    Observado: "Admisión observó tus documentos. Corrige lo indicado y vuelve a enviarlos."
+};
+
+function renderDocumentos(s) {
+    var estado = s.estadoDocumentos;
+    $("docsEstado").textContent = estado;
+    $("docsEstado").className = "chip c-" + estado;
+    $("docsTexto").textContent = TEXTO_DOCUMENTOS[estado] +
+        (estado === "Observado" && s.observacionDocumentos ? " Observación: " + s.observacionDocumentos : "");
+    $("docsForm").classList.toggle("hidden", estado !== "Observado");
+}
+
+$("docsForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var fd = new FormData();
+    var campos = { dFoto: "foto", dFrente: "dni_frente", dReverso: "dni_reverso" };
+    var hay = false;
+    Object.keys(campos).forEach(function (id) {
+        var archivo = $(id).files[0];
+        if (archivo) {
+            fd.append(campos[id], archivo);
+            hay = true;
+        }
+    });
+    if (!hay) {
+        $("docsError").textContent = "Adjunta al menos una imagen corregida.";
+        return;
+    }
+    $("docsError").textContent = "";
+    var boton = $("docsForm").querySelector("button");
+    boton.disabled = true;
+    api("/api/me/documentos", { method: "PUT", body: fd })
+        .then(function (d) {
+            $("docsForm").reset();
+            enter(adaptar(d));
+            toast("Documentos enviados. Admisión los revisará de nuevo.");
+        })
+        .catch(function (err) {
+            $("docsError").textContent = err.message;
+        })
+        .then(function () {
+            boton.disabled = false;
+        });
+});
