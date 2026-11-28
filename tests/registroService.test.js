@@ -21,6 +21,7 @@ function crearServicio(overrides = {}) {
       registrarPagoValidado: async () => {},
       buscarPorPostulante: async () => null
     },
+    catalogoDAO: { buscarEscuela: async (id) => (id === 103 ? { id: 103, area_id: 1 } : null) },
     perfilService: { obtenerPerfil: async () => null },
     almacenamiento: { guardar: async () => 'archivo', eliminar: async () => {} },
     hasher: { hash: async () => 'hash' },
@@ -140,7 +141,7 @@ test('completa la cuenta con el correo institucional, archivos y perfil', async 
 
   const resultado = await servicio.completarRegistro({
     id: 7,
-    body: { dni: '12345678', telefono: '912345678', password: 'clave-segura' },
+    body: { dni: '12345678', telefono: '912345678', password: 'clave-segura', escuela: '103' },
     files: { foto: [archivo], dni_frente: [archivo], dni_reverso: [archivo] }
   });
 
@@ -150,6 +151,7 @@ test('completa la cuenta con el correo institucional, archivos y perfil', async 
   assert.equal(datosCompletados.foto, 'archivo-1.jpg');
   assert.equal(datosCompletados.dniFrente, 'archivo-2.jpg');
   assert.equal(datosCompletados.dniReverso, 'archivo-3.jpg');
+  assert.equal(datosCompletados.escuelaId, 103);
 });
 
 test('responde igual si el correo ya tiene cuenta o tiene un pago ajeno (sin enumeración)', async () => {
@@ -168,4 +170,22 @@ test('responde igual si el correo ya tiene cuenta o tiene un pago ajeno (sin enu
   }
   assert.deepEqual(mensajes[0], mensajes[1]);
   assert.equal(mensajes[0][1], MENSAJE_CORREO_NO_DISPONIBLE);
+});
+
+test('rechaza una escuela profesional que no existe en el catálogo', async () => {
+  const base = crearServicio();
+  const buffer = Buffer.from([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const archivo = { buffer, size: buffer.length };
+  const { servicio, llamadas } = crearServicio({
+    pagoDAO: { ...base.dependencias.pagoDAO, buscarPagoValidado: async () => ({ estado: 'Validado' }) }
+  });
+  await assert.rejects(
+    servicio.completarRegistro({
+      id: 7,
+      body: { dni: '12345678', password: 'clave-segura', escuela: '999' },
+      files: { foto: [archivo], dni_frente: [archivo], dni_reverso: [archivo] }
+    }),
+    (error) => error.status === 400 && Boolean(error.details.campos.escuela)
+  );
+  assert.equal(llamadas.completar, 0);
 });

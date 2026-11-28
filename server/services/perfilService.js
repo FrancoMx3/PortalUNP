@@ -1,8 +1,12 @@
+const { PROCESO_CODIGO } = require('../config');
+const { generarCodigoPostulante } = require('../models/postulante');
+
 function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento }) {
   return {
     async obtenerPerfil(id) {
       const postulante = await postulanteDAO.buscarPerfil(id);
       if (!postulante) return null;
+      postulante.codigo = generarCodigoPostulante(PROCESO_CODIGO, postulante.id);
       const [etapas, pago] = await Promise.all([
         etapaDAO.listarPorPostulante(id),
         pagoDAO.buscarPorPostulante(id)

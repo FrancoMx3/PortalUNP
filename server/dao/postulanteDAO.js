@@ -55,7 +55,7 @@ function crearPostulanteDAO(pool) {
       return ejecutarTransaccion(pool, async (conexion) => {
         const [resultado] = await conexion.execute(
           `UPDATE postulantes
-              SET dni = ?, telefono = ?, email = ?, password_hash = ?,
+              SET dni = ?, telefono = ?, email = ?, password_hash = ?, escuela_id = ?,
                   foto_archivo = ?, dni_frente_archivo = ?, dni_reverso_archivo = ?,
                   registro_completo = 1, completado_en = NOW()
             WHERE id = ? AND registro_completo = 0`,
@@ -64,6 +64,7 @@ function crearPostulanteDAO(pool) {
             datos.telefono || null,
             datos.email,
             datos.passwordHash,
+            datos.escuelaId,
             datos.foto,
             datos.dniFrente,
             datos.dniReverso,
@@ -106,9 +107,20 @@ function crearPostulanteDAO(pool) {
 
     async buscarPerfil(id) {
       const [filas] = await pool.execute(
-        `SELECT id, dni, nombres, apellidos, telefono, email,
-                email_personal AS emailPersonal, convocatoria, area, turno
-           FROM postulantes WHERE id = ?`,
+        `SELECT p.id, p.dni, p.nombres, p.apellidos, p.telefono, p.email,
+                p.email_personal AS emailPersonal, p.convocatoria, p.modalidad,
+                e.nombre AS escuela, e.facultad, a.codigo AS areaCodigo, a.nombre AS area,
+                t.codigo AS turnoCodigo, t.nombre AS turno,
+                DATE_FORMAT(t.fecha_examen, '%Y-%m-%d') AS fechaExamen,
+                TIME_FORMAT(t.hora_apertura, '%H:%i') AS horaApertura,
+                TIME_FORMAT(t.hora_cierre_puertas, '%H:%i') AS horaCierre,
+                TIME_FORMAT(t.hora_inicio, '%H:%i') AS horaInicio,
+                TIME_FORMAT(t.hora_fin, '%H:%i') AS horaFin
+           FROM postulantes p
+           LEFT JOIN escuelas e ON e.id = p.escuela_id
+           LEFT JOIN areas a ON a.id = e.area_id
+           LEFT JOIN turnos t ON t.id = a.turno_id
+          WHERE p.id = ?`,
         [id]
       );
       return filas[0] || null;
