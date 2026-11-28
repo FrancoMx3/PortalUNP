@@ -1,15 +1,28 @@
 const fs = require('fs');
-const { PORT, UPLOADS_DIR, JWT_SECRET } = require('./config');
-const crearApp = require('./app');
-const { pool } = require('./container');
+const { PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB } = require('./config');
+
+function validarConfiguracion() {
+  const errores = [];
+  if (JWT_SECRET.length < 32) errores.push('Falta JWT_SECRET en .env (mínimo 32 caracteres). Revisa .env.example.');
+  if (!ARCHIVOS_CLAVE) errores.push('Falta ARCHIVOS_CLAVE en .env (64 caracteres hexadecimales).');
+  if (!DB.user) errores.push('Falta DB_USER en .env. Usa un usuario propio de MySQL (server/db/crear_usuario_app.sql).');
+  if (IS_PROD && DB.user === 'root') errores.push('En producción no se permite conectarse a MySQL como root.');
+  return errores;
+}
 
 function iniciarServidor() {
-  if (JWT_SECRET.length < 32) {
-    console.error('Falta JWT_SECRET en .env (mínimo 32 caracteres). Revisa .env.example.');
+  const errores = validarConfiguracion();
+  if (errores.length) {
+    errores.forEach((mensaje) => console.error(mensaje));
     process.exitCode = 1;
     return null;
   }
+  if (DB.user === 'root') {
+    console.warn('Advertencia: la aplicación usa el usuario root de MySQL. Crea un usuario propio antes de publicar.');
+  }
 
+  const crearApp = require('./app');
+  const { pool } = require('./container');
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const app = crearApp();
   const server = app.listen(PORT, async () => {
@@ -36,4 +49,4 @@ function iniciarServidor() {
 
 if (require.main === module) iniciarServidor();
 
-module.exports = { iniciarServidor };
+module.exports = { iniciarServidor, validarConfiguracion };

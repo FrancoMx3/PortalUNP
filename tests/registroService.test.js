@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { crearServicioRegistro } = require('../server/services/registroService');
+const {
+  crearServicioRegistro,
+  MENSAJE_CORREO_NO_DISPONIBLE
+} = require('../server/services/registroService');
 
 function crearServicio(overrides = {}) {
   const llamadas = { completar: 0, actualizarBorrador: 0 };
@@ -52,7 +55,7 @@ test('no permite retomar un borrador pagado desde otra cookie de registro', asyn
 
   await assert.rejects(
     servicio.registrarBasico({ nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' }, null),
-    (error) => error.status === 409 && error.message.includes('pago registrado')
+    (error) => error.status === 409 && error.message === MENSAJE_CORREO_NO_DISPONIBLE
   );
   assert.equal(llamadas.actualizarBorrador, 0);
 });
@@ -147,4 +150,22 @@ test('completa la cuenta con el correo institucional, archivos y perfil', async 
   assert.equal(datosCompletados.foto, 'archivo-1.jpg');
   assert.equal(datosCompletados.dniFrente, 'archivo-2.jpg');
   assert.equal(datosCompletados.dniReverso, 'archivo-3.jpg');
+});
+
+test('responde igual si el correo ya tiene cuenta o tiene un pago ajeno (sin enumeración)', async () => {
+  const base = crearServicio();
+  const conCuenta = crearServicio({
+    postulanteDAO: { ...base.dependencias.postulanteDAO, buscarPorCorreoPersonal: async () => ({ id: 3, registro_completo: 1 }) }
+  });
+  const conPago = crearServicio({
+    postulanteDAO: { ...base.dependencias.postulanteDAO, buscarPorCorreoPersonal: async () => ({ id: 3, registro_completo: 0 }) },
+    pagoDAO: { ...base.dependencias.pagoDAO, buscarPagoValidado: async () => ({ referencia: 'TXN-9' }) }
+  });
+  const datos = { nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' };
+  const mensajes = [];
+  for (const { servicio } of [conCuenta, conPago]) {
+    await servicio.registrarBasico(datos, null).catch((error) => mensajes.push([error.status, error.message]));
+  }
+  assert.deepEqual(mensajes[0], mensajes[1]);
+  assert.equal(mensajes[0][1], MENSAJE_CORREO_NO_DISPONIBLE);
 });

@@ -8,6 +8,12 @@ const {
   normalizarDatosCompletos
 } = require('../models/postulante');
 
+// Mensajes iguales para cualquier motivo: no revelan si un correo o DNI ya está registrado.
+const MENSAJE_CORREO_NO_DISPONIBLE =
+  'No se pudo continuar con ese correo. Si ya tienes una cuenta, inicia sesión con tu correo institucional o acércate a Mesa de ayuda.';
+const MENSAJE_DATOS_NO_DISPONIBLES =
+  'No se pudo completar el registro con esos datos. Si ya tienes una cuenta, inicia sesión o acércate a Mesa de ayuda.';
+
 function primerCampo(campos) {
   return Object.values(campos)[0];
 }
@@ -39,19 +45,19 @@ function crearServicioRegistro({
       if (!previo) {
         id = await postulanteDAO.crearBorrador(nombres, apellidos, datos.emailPersonal);
       } else if (previo.registro_completo) {
-        throw new ApplicationError(409, 'Ya existe una cuenta con ese correo. Inicia sesión.');
+        throw new ApplicationError(409, MENSAJE_CORREO_NO_DISPONIBLE);
       } else {
         const esPropietario = Number(idRegistro) === Number(previo.id);
         const pagoExistente = !esPropietario && await pagoDAO.buscarPagoValidado(previo.id);
         if (pagoExistente) {
-          throw new ApplicationError(409, 'Ese correo ya tiene un pago registrado. Contacta a Admisión para continuar tu registro.');
+          throw new ApplicationError(409, MENSAJE_CORREO_NO_DISPONIBLE);
         }
         id = previo.id;
         await postulanteDAO.actualizarBorrador(id, nombres, apellidos);
       }
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
-        throw new ApplicationError(409, 'Ese correo ya está registrado.');
+        throw new ApplicationError(409, MENSAJE_CORREO_NO_DISPONIBLE);
       }
       throw error;
     }
@@ -101,7 +107,7 @@ function crearServicioRegistro({
     }
 
     if (await postulanteDAO.buscarPorDNI(datos.dni)) {
-      throw new ApplicationError(409, 'Ya existe una cuenta registrada con ese DNI. Inicia sesión.');
+      throw new ApplicationError(409, MENSAJE_DATOS_NO_DISPONIBLES);
     }
 
     let email = generarCorreoInstitucional(borrador.nombres, borrador.apellidos, datos.dni);
@@ -130,12 +136,12 @@ function crearServicioRegistro({
         dniReverso: nombresArchivos.dni_reverso
       });
       if (!completado) {
-        throw new ApplicationError(409, 'Ya existe una cuenta con esos datos. Inicia sesión.');
+        throw new ApplicationError(409, MENSAJE_DATOS_NO_DISPONIBLES);
       }
     } catch (error) {
       await Promise.all(archivosGuardados.map((nombre) => almacenamiento.eliminar(nombre).catch(() => {})));
       if (error.code === 'ER_DUP_ENTRY') {
-        throw new ApplicationError(409, 'Ya existe una cuenta con esos datos. Inicia sesión.');
+        throw new ApplicationError(409, MENSAJE_DATOS_NO_DISPONIBLES);
       }
       throw error;
     }
@@ -146,4 +152,4 @@ function crearServicioRegistro({
   return { registrarBasico, registrarPago, completarRegistro };
 }
 
-module.exports = { crearServicioRegistro };
+module.exports = { crearServicioRegistro, MENSAJE_CORREO_NO_DISPONIBLE, MENSAJE_DATOS_NO_DISPONIBLES };

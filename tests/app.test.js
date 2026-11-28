@@ -1,14 +1,21 @@
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'secreto-de-pruebas-con-mas-de-treinta-y-dos-caracteres';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crearApp = require('../server/app');
 
 test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', async (context) => {
   const llamadas = {};
+  const versiones = { 5: 0 };
   const app = crearApp({
+    sesionService: {
+      versionPostulante: async (id) => (id in versiones ? versiones[id] : null),
+      cerrarSesionPostulante: async (id) => { versiones[id] += 1; }
+    },
     authService: {
       iniciarSesion: async (email, password) => {
         llamadas.login = { email, password };
-        return { id: 5, perfil: { postulante: { id: 5 }, etapas: [], pago: null } };
+        return { id: 5, version: versiones[5], perfil: { postulante: { id: 5 }, etapas: [], pago: null } };
       }
     },
     registroService: {
@@ -36,6 +43,10 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
   const base = `http://127.0.0.1:${server.address().port}`;
   const vista = await fetch(base);
   assert.equal(vista.status, 200);
+  assert.match(vista.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal(vista.headers.get('x-frame-options'), 'DENY');
+  assert.equal(vista.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(vista.headers.get('x-powered-by'), null);
   assert.match(await vista.text(), /Portal Académico/);
   for (const ruta of ['/app.js', '/styles.css', '/img/EscudoUNP.png']) {
     const recurso = await fetch(`${base}${ruta}`);
@@ -69,8 +80,15 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
   assert.equal(perfil.status, 200);
   assert.deepEqual(await perfil.json(), { postulante: { id: 5 }, etapas: [], pago: null });
 
+  assert.equal(perfil.headers.get('cache-control'), 'no-store');
+
   const sinSesion = await fetch(`${base}/api/me`);
   assert.equal(sinSesion.status, 401);
+
+  const salida = await fetch(`${base}/api/logout`, { method: 'POST', headers: { Cookie: cookieSesion } });
+  assert.equal(salida.status, 200);
+  const reutilizada = await fetch(`${base}/api/me`, { headers: { Cookie: cookieSesion } });
+  assert.equal(reutilizada.status, 401);
 
   const solicitudGrande = await fetch(`${base}/api/login`, {
     method: 'POST',
