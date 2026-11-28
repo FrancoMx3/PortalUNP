@@ -126,6 +126,25 @@ CREATE TABLE IF NOT EXISTS auditoria (
   KEY ix_auditoria_fecha (creado_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Ticket de postulante (RF-04): un ticket por postulante; un asiento por aula y turno.
+CREATE TABLE IF NOT EXISTS tickets (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  codigo VARCHAR(20) NOT NULL,
+  postulante_id INT UNSIGNED NOT NULL,
+  turno_id TINYINT UNSIGNED NOT NULL,
+  aula_id SMALLINT UNSIGNED NOT NULL,
+  asiento SMALLINT UNSIGNED NOT NULL,
+  emitido_por SMALLINT UNSIGNED NULL,
+  emitido_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tickets_codigo (codigo),
+  UNIQUE KEY uq_tickets_postulante (postulante_id),
+  UNIQUE KEY uq_tickets_asiento (turno_id, aula_id, asiento),
+  CONSTRAINT fk_tickets_postulante FOREIGN KEY (postulante_id) REFERENCES postulantes (id) ON DELETE CASCADE,
+  CONSTRAINT fk_tickets_turno FOREIGN KEY (turno_id) REFERENCES turnos (id),
+  CONSTRAINT fk_tickets_aula FOREIGN KEY (aula_id) REFERENCES aulas (id),
+  CONSTRAINT fk_tickets_usuario FOREIGN KEY (emitido_por) REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS etapas (
   codigo CHAR(3) PRIMARY KEY,
   orden TINYINT UNSIGNED NOT NULL,

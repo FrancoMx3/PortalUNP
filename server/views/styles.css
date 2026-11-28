@@ -1011,3 +1011,7 @@ select.plain { width: 100%; appearance: auto; background: var(--card); }
 .c-Aprobado { background: var(--okbg); color: var(--ok); }
 .c-Observado { background: #fde8e8; color: #b42318; }
 .c-Vigente { background: var(--vbg); color: var(--v); }
+
+/* Ticket en el panel */
+.tk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 6px 0 14px; }
+@media (max-width: 520px) { .tk-grid { grid-template-columns: 1fr; } }

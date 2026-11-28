@@ -1,5 +1,7 @@
 const bcrypt = require('bcryptjs');
-const { MONTO_INSCRIPCION, UPLOADS_DIR, ARCHIVOS_CLAVE } = require('./config');
+const {
+  MONTO_INSCRIPCION, UPLOADS_DIR, ARCHIVOS_CLAVE, TICKET_CLAVE, BASE_URL, PROCESO_CODIGO, CONVOCATORIA, SEDE_EXAMEN
+} = require('./config');
 const pool = require('./db/pool');
 const crearPostulanteDAO = require('./dao/postulanteDAO');
 const crearPagoDAO = require('./dao/pagoDAO');
@@ -8,6 +10,7 @@ const crearCatalogoDAO = require('./dao/catalogoDAO');
 const crearUsuarioDAO = require('./dao/usuarioDAO');
 const crearAdminDAO = require('./dao/adminDAO');
 const crearAuditoriaDAO = require('./dao/auditoriaDAO');
+const crearTicketDAO = require('./dao/ticketDAO');
 const crearServicioAutenticacion = require('./services/authService');
 const crearServicioRegistro = require('./services/registroService').crearServicioRegistro;
 const crearServicioPerfil = require('./services/perfilService');
@@ -15,6 +18,7 @@ const crearServicioSesion = require('./services/sesionService');
 const crearServicioCatalogo = require('./services/catalogoService');
 const { crearServicioAdministracion } = require('./services/adminService');
 const { crearServicioEventos } = require('./services/eventosService');
+const crearServicioTicket = require('./services/ticketService');
 const crearAlmacenamientoArchivos = require('./infrastructure/almacenamientoArchivos');
 
 function crearServicios() {
@@ -25,8 +29,17 @@ function crearServicios() {
   const usuarioDAO = crearUsuarioDAO(pool);
   const adminDAO = crearAdminDAO(pool);
   const auditoriaDAO = crearAuditoriaDAO(pool);
+  const ticketDAO = crearTicketDAO(pool);
+  const ticketService = crearServicioTicket({
+    ticketDAO,
+    clave: TICKET_CLAVE,
+    baseUrl: BASE_URL,
+    proceso: PROCESO_CODIGO,
+    convocatoria: CONVOCATORIA,
+    sede: SEDE_EXAMEN
+  });
   const almacenamiento = crearAlmacenamientoArchivos(UPLOADS_DIR, ARCHIVOS_CLAVE);
-  const perfilService = crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento });
+  const perfilService = crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento, ticketService });
   const hasher = bcrypt;
   const registroService = crearServicioRegistro({
     postulanteDAO,
@@ -46,6 +59,7 @@ function crearServicios() {
     usuarioDAO,
     adminDAO,
     auditoriaDAO,
+    ticketService,
     almacenamiento,
     hasher,
     hashFalso
@@ -57,7 +71,8 @@ function crearServicios() {
     sesionService,
     catalogoService,
     eventosService,
-    adminService
+    adminService,
+    ticketService
   };
 }
 
