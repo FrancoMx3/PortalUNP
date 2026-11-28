@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 - README con responsables por módulo, usuarios de prueba, API, seguridad y monitoreo.
+- Contraste de botones y títulos en modo oscuro.
+- `main` contiene la versión estable; cada versión anterior queda como etiqueta en su historial y las ramas `version2` a `version3` se retiran.
 
 ## [0.5.0] - 2026-11-28
 
