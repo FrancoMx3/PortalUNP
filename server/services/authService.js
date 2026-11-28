@@ -11,7 +11,11 @@ function crearServicioAutenticacion({ postulanteDAO, perfilService, hasher, hash
       if (!postulante || !valido) {
         throw new ApplicationError(401, 'Correo o contraseña incorrectos.');
       }
-      return { id: postulante.id, perfil: await perfilService.obtenerPerfil(postulante.id) };
+      return {
+        id: postulante.id,
+        version: Number(postulante.sesion_version) || 0,
+        perfil: await perfilService.obtenerPerfil(postulante.id)
+      };
     }
   };
 }

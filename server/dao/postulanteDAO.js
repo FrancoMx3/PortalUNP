@@ -82,10 +82,26 @@ function crearPostulanteDAO(pool) {
 
     async buscarCredenciales(email) {
       const [filas] = await pool.execute(
-        'SELECT id, password_hash FROM postulantes WHERE email = ? AND registro_completo = 1',
+        `SELECT id, password_hash, sesion_version
+           FROM postulantes WHERE email = ? AND registro_completo = 1`,
         [email]
       );
       return filas[0] || null;
+    },
+
+    async obtenerVersionSesion(id) {
+      const [filas] = await pool.execute(
+        'SELECT sesion_version FROM postulantes WHERE id = ? AND registro_completo = 1',
+        [id]
+      );
+      return filas[0] ? Number(filas[0].sesion_version) : null;
+    },
+
+    async incrementarVersionSesion(id) {
+      await pool.execute(
+        'UPDATE postulantes SET sesion_version = sesion_version + 1 WHERE id = ?',
+        [id]
+      );
     },
 
     async buscarPerfil(id) {

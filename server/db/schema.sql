@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS postulantes (
   dni_frente_archivo VARCHAR(100) NULL,
   dni_reverso_archivo VARCHAR(100) NULL,
   registro_completo TINYINT(1) NOT NULL DEFAULT 0,
+  sesion_version INT UNSIGNED NOT NULL DEFAULT 0,
   convocatoria VARCHAR(40) NOT NULL DEFAULT 'Admisión 2027-I',
   area VARCHAR(60) NOT NULL DEFAULT 'Por elegir',
   turno VARCHAR(40) NOT NULL DEFAULT 'Por elegir',

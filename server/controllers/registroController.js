@@ -1,4 +1,4 @@
-const { iniciarRegistro, iniciarSesion, COOKIE, leer } = require('../security/session');
+const { iniciarRegistro, iniciarSesion, cerrarCookies, leer } = require('../security/session');
 
 function crearControladorRegistro(registroService) {
   return {
@@ -20,8 +20,8 @@ function crearControladorRegistro(registroService) {
         body: req.body,
         files: req.files
       });
-      res.clearCookie('registro', COOKIE);
-      iniciarSesion(res, resultado.id);
+      cerrarCookies(res, 'registro');
+      iniciarSesion(res, resultado.id, 0);
       res.status(201).json(resultado.perfil);
     }
   };

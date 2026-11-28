@@ -329,13 +329,8 @@ var rows = [
 ];
 
 function chip(s) {
-    return (
-        '<span class="chip c-' +
-        s +
-        '">' +
-        s +
-        '</span>'
-    );
+    var estado = esc(s);
+    return '<span class="chip c-' + estado.replace(/[^A-Za-z]/g, "") + '">' + estado + "</span>";
 }
 
 function render() {
@@ -346,15 +341,15 @@ function render() {
             return (
                 "<tr>" +
                 '<td class="pid">' +
-                r[0] +
+                esc(r[0]) +
                 "</td>" +
                 "<td><b>" +
-                r[1] +
+                esc(r[1]) +
                 "</b><small>" +
-                r[2] +
+                esc(r[2]) +
                 "</small></td>" +
                 "<td>" +
-                r[3] +
+                esc(r[3]) +
                 "</td>" +
                 "<td>" +
                 chip(r[4]) +
@@ -408,11 +403,11 @@ function render() {
 
     document.querySelectorAll("[data-action='receipt']").forEach(function (button) {
         button.onclick = function () {
-            try {
-                generatePaymentReceipt(sesion);
-            } catch (error) {
-                toast("No se pudo generar el comprobante. Inténtalo de nuevo.");
+            if (!sesion || !sesion.payRef) {
+                toast("No se encontró un pago para descargar.");
+                return;
             }
+            abrirDocumento("comprobante");
         };
     });
 
@@ -600,7 +595,7 @@ $("rf1").addEventListener("submit", function (e) {
         .catch(function (err) {
             toast(err.message);
 
-            if (err.status === 409 && /Inicia sesión/.test(err.message)) {
+            if (err.status === 409) {
                 lt(1);
             }
         })
@@ -749,19 +744,10 @@ $("rf3").addEventListener("submit", function (e) {
 
             enter(s);
 
-            var fichaGenerada = false;
-            try {
-                fichaGenerada = generatePDF(s);
-            } catch (error) {
-                fichaGenerada = false;
-            }
-
             toast(
                 "Registro exitoso. Tu correo institucional: " +
                 s.email +
-                (fichaGenerada
-                    ? ""
-                    : ". No se pudo generar la ficha PDF; vuelve a intentarlo con el botón de descarga.")
+                ". Descarga tu ficha con el botón de documento."
             );
         })
         .catch(function (err) {
@@ -781,214 +767,15 @@ $("rf3").addEventListener("submit", function (e) {
         });
 });
 
-function writePdfField(doc, label, value, xLabel, xValue, y, width, lineHeight) {
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(107, 115, 133);
-    doc.text(label + ":", xLabel, y);
-
-    var lines = doc.splitTextToSize(String(value), width);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(29, 36, 51);
-    doc.text(lines, xValue, y);
-
-    return y + Math.max(lines.length, 1) * lineHeight;
-}
-
-function generatePDF(s) {
-    if (!window.jspdf || !window.jspdf.jsPDF) return false;
-
-    var jsPDF = window.jspdf.jsPDF;
-    var doc = new jsPDF();
-
-    doc.setFillColor(239, 90, 99);
-    doc.rect(0, 0, 210, 45, "F");
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(22);
-    doc.setFont("helvetica", "bold");
-    doc.text("Universidad Nacional de Piura", 105, 18, { align: "center" });
-
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-    doc.text("Ficha de Registro de Postulante - Admisión 2027-I", 105, 28, { align: "center" });
-
-    doc.setFontSize(9);
-    doc.text("Sistema Integrado de Gestión Académica", 105, 36, { align: "center" });
-
-    doc.setTextColor(29, 36, 51);
-
-    var y = 58;
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Datos del Postulante", 20, y);
-    y += 4;
-
-    doc.setDrawColor(239, 90, 99);
-    doc.setLineWidth(0.8);
-    doc.line(20, y, 190, y);
-    y += 10;
-
-    var fields = [
-        ["DNI", s.dni],
-        ["Nombres", s.nombres],
-        ["Apellidos", s.apellidos],
-        ["Correo institucional", s.email],
-        ["Correo personal", s.emailPersonal || "—"],
-        ["Teléfono", s.tel],
-        ["Convocatoria", s.conv],
-        ["Código postulante", "UNP-" + s.dni.slice(-4) + "-27"]
-    ];
-
-    doc.setFontSize(11);
-    fields.forEach(function (f) {
-        y = writePdfField(doc, f[0], f[1], 20, 80, y, 108, 8);
-    });
-
-    y += 6;
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(29, 36, 51);
-    doc.text("Información de Pago", 20, y);
-    y += 4;
-
-    doc.setDrawColor(239, 90, 99);
-    doc.line(20, y, 190, y);
-    y += 10;
-
-    doc.setFontSize(11);
-
-    var payFields = [
-        ["Referencia", s.payRef || "—"],
-        ["Fecha de pago", s.payDate || "—"],
-        ["Monto", "S/ " + (s.payMonto || "400.00")],
-        ["Estado", "Validado (pago simulado)"]
-    ];
-
-    payFields.forEach(function (f) {
-        y = writePdfField(doc, f[0], f[1], 20, 80, y, 108, 8);
-    });
-
-    y += 6;
-    if (y > 194) {
-        doc.addPage();
-        y = 24;
-    }
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(29, 36, 51);
-    doc.text("Estado del Proceso", 20, y);
-    y += 4;
-
-    doc.setDrawColor(239, 90, 99);
-    doc.line(20, y, 190, y);
-    y += 10;
-
-    doc.setFontSize(10);
-
-    doc.setFillColor(238, 243, 251);
-    doc.rect(20, y - 5, 170, 8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(107, 115, 133);
-    doc.text("ETAPA", 22, y);
-    doc.text("FECHA", 90, y);
-    doc.text("ESTADO", 140, y);
-    y += 8;
-
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(29, 36, 51);
-
-    rows.forEach(function (r) {
-        doc.text(r[1], 22, y);
-        doc.text(r[3], 90, y);
-        doc.text(r[4], 140, y);
-        y += 7;
-    });
-
-    y += 10;
-
-    doc.setFillColor(228, 238, 252);
-    doc.roundedRect(20, y - 4, 170, 14, 3, 3, "F");
-    doc.setFontSize(9);
-    doc.setTextColor(28, 95, 184);
-    doc.text("La verificación de documentos de identidad será realizada por el administrador del sistema.", 25, y + 4);
-
-    y += 20;
-
-    doc.setDrawColor(231, 233, 239);
-    doc.setLineWidth(0.3);
-    doc.line(20, y, 190, y);
-    y += 8;
-
-    doc.setFontSize(8);
-    doc.setTextColor(107, 115, 133);
-    doc.text("Documento generado el " + new Date().toLocaleString("es-PE") + " · Universidad Nacional de Piura", 105, y, { align: "center" });
-    doc.text("Este documento es una constancia de registro. No constituye un ticket de examen.", 105, y + 5, { align: "center" });
-
-    doc.save("ficha_registro_UNP_" + s.dni + ".pdf");
-    return true;
-}
-
-function generatePaymentReceipt(s) {
-    if (!s || !s.payRef) {
-        toast("No se encontró un pago para descargar.");
-        return;
-    }
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-        toast("No se pudo cargar el generador de PDF. Comprueba tu conexión e inténtalo de nuevo.");
-        return;
-    }
-
-    var doc = new window.jspdf.jsPDF();
-    doc.setFillColor(30, 55, 90);
-    doc.rect(0, 0, 210, 42, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(20);
-    doc.setFont("helvetica", "bold");
-    doc.text("Universidad Nacional de Piura", 105, 17, { align: "center" });
-    doc.setFontSize(13);
-    doc.setFont("helvetica", "normal");
-    doc.text("Comprobante de pago de inscripción", 105, 29, { align: "center" });
-
-    doc.setTextColor(29, 36, 51);
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "bold");
-    doc.text("Datos del postulante", 20, 61);
-    doc.setDrawColor(239, 90, 99);
-    doc.line(20, 66, 190, 66);
-
-    var fields = [
-        ["Nombres", s.nombres + " " + s.apellidos],
-        ["DNI", s.dni],
-        ["Correo institucional", s.email],
-        ["Referencia", s.payRef],
-        ["Fecha", s.payDate || "—"],
-        ["Monto", "S/ " + Number(s.payMonto || 400).toFixed(2)],
-        ["Estado", "Validado (pago simulado)"]
-    ];
-
-    var y = 80;
-    fields.forEach(function (field) {
-        y = writePdfField(doc, field[0], field[1], 22, 75, y, 113, 11);
-    });
-
-    doc.setFontSize(9);
-    doc.setTextColor(107, 115, 133);
-    doc.text("Este documento acredita un registro de demostración y no un cobro real.", 105, y + 10, { align: "center" });
-    doc.save("comprobante_pago_UNP_" + s.dni + ".pdf");
+function abrirDocumento(tipo) {
+    var ventana = window.open("imprimir.html?doc=" + encodeURIComponent(tipo), "_blank", "noopener");
+    if (!ventana) location.href = "imprimir.html?doc=" + encodeURIComponent(tipo);
 }
 
 $("pdfBtn").onclick = function () {
     if (!sesion) {
-        toast("No se encontraron datos para generar el PDF.");
+        toast("Inicia sesión para descargar tu ficha.");
         return;
     }
-
-    try {
-        if (!generatePDF(sesion)) toast("No se pudo cargar el generador de PDF. Comprueba tu conexión e inténtalo de nuevo.");
-    } catch (error) {
-        toast("No se pudo generar la ficha PDF. Inténtalo de nuevo.");
-    }
+    abrirDocumento("ficha");
 };

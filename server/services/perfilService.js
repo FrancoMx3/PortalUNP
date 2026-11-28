@@ -1,4 +1,4 @@
-function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO }) {
+function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento }) {
   return {
     async obtenerPerfil(id) {
       const postulante = await postulanteDAO.buscarPerfil(id);
@@ -11,7 +11,9 @@ function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO }) {
     },
 
     async obtenerFoto(id) {
-      return postulanteDAO.buscarFoto(id);
+      const nombre = await postulanteDAO.buscarFoto(id);
+      if (!nombre) return null;
+      return { buffer: await almacenamiento.leer(nombre), tipo: almacenamiento.tipo(nombre) };
     }
   };
 }
