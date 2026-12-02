@@ -1,4 +1,4 @@
-const { IS_PROD } = require('../config');
+const { HTTPS } = require('../config');
 
 const POLITICA_CONTENIDO = [
   "default-src 'self'",
@@ -13,7 +13,7 @@ const POLITICA_CONTENIDO = [
   "frame-ancestors 'none'"
 ];
 
-function cabecerasSeguridad({ produccion = IS_PROD } = {}) {
+function cabecerasSeguridad({ produccion = HTTPS } = {}) {
   const politica = produccion
     ? [...POLITICA_CONTENIDO, 'upgrade-insecure-requests'].join('; ')
     : POLITICA_CONTENIDO.join('; ');

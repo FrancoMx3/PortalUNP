@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
-const { JWT_SECRET, IS_PROD } = require('../config');
+const { JWT_SECRET, HTTPS } = require('../config');
 
-const COOKIE = { httpOnly: true, sameSite: 'lax', secure: IS_PROD };
+const COOKIE = { httpOnly: true, sameSite: 'lax', secure: HTTPS };
 const DURACION = {
   sesion: { cookie: 'token', expira: '2h', ms: 2 * 60 * 60 * 1000 },
   registro: { cookie: 'registro', expira: '1d', ms: 24 * 60 * 60 * 1000 },
