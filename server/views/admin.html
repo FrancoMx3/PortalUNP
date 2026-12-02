@@ -41,6 +41,7 @@
         <button type="button" data-tab="postulantes" class="on">Postulantes</button>
         <button type="button" data-tab="reportes" data-permiso="ver_reportes">Reportes</button>
         <button type="button" data-tab="auditoria" data-permiso="ver_auditoria">Auditoría</button>
+        <button type="button" data-tab="monitoreo" data-permiso="ver_auditoria">Monitoreo</button>
       </nav>
       <button type="button" class="adm-salir" id="salir">Cerrar sesión</button>
     </header>
@@ -88,6 +89,28 @@
       <section id="tab-auditoria" class="hidden">
         <div class="card adm-tabla">
           <table><thead><tr><th>Fecha</th><th>Actor</th><th>Acción</th><th>Postulante</th><th>Detalle</th><th>IP</th></tr></thead><tbody id="listaAuditoria"></tbody></table>
+        </div>
+      </section>
+
+      <section id="tab-monitoreo" class="hidden">
+        <div class="adm-acciones adm-mon-barra">
+          <span id="monActualizado" class="adm-vacio">—</span>
+          <select id="monNivel" aria-label="Filtrar eventos por nivel">
+            <option value="">Todos los niveles</option>
+            <option value="INFO">INFO</option>
+            <option value="WARN">WARN</option>
+            <option value="ERROR">ERROR</option>
+          </select>
+          <button type="button" class="btn adm-btn" id="monRefrescar">Actualizar</button>
+        </div>
+        <div class="adm-cards" id="monSalud"></div>
+        <div class="adm-grid2">
+          <div class="card adm-tabla"><h3>Solicitudes a la API</h3><table><tbody id="monSolicitudes"></tbody></table></div>
+          <div class="card adm-tabla"><h3>Eventos por nivel y entorno</h3><table><tbody id="monNiveles"></tbody></table></div>
+        </div>
+        <div class="card adm-tabla">
+          <h3>Últimos eventos del log</h3>
+          <table><thead><tr><th>Fecha</th><th>Nivel</th><th>Evento</th><th>Detalle</th></tr></thead><tbody id="monEventos"></tbody></table>
         </div>
       </section>
     </main>
