@@ -2,7 +2,7 @@
 // Nunca se crean cuando NODE_ENV=production.
 module.exports = [
   {
-    nombres: 'Aldair Emmanuel',
+    nombres: 'Alain Emanuel',
     apellidos: 'Alvarado Facundo',
     email: 'aalvarado@unp.edu.pe',
     password: 'Direccion#2027',

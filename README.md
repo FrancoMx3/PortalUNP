@@ -14,7 +14,7 @@ Proyecto del curso **Integrador I: Sistemas Software** (UTP, sede Piura). Los da
 | Rivas Rivas Ricardo Emmanuel | Seguridad: cabeceras, sesiones, cifrado y correcciones del reporte de seguridad |
 | Jaramillo Nuñez Ivan Yamil | Ticket digital con QR y verificación pública (RF-04) |
 | Mendoza Mendoza Franco Manuel | Logs, monitoreo, empaquetado, despliegue en AWS y versionado |
-| Alvarado Facundo Aldair Emmanuel | Panel administrativo, roles, verificación de documentos y reportes (RF-07, RF-08, RF-13) |
+| Alvarado Facundo Alain Emanuel | Panel administrativo, roles, verificación de documentos y reportes (RF-07, RF-08, RF-13) |
 
 ## Tecnologías
 
@@ -43,7 +43,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 
 | Usuario | Correo | Contraseña | Rol |
 | --- | --- | --- | --- |
-| Aldair Emmanuel Alvarado Facundo | aalvarado@unp.edu.pe | `Direccion#2027` | Dirección de Admisión (todos los permisos, incluye Monitoreo) |
+| Alain Emanuel Alvarado Facundo | aalvarado@unp.edu.pe | `Direccion#2027` | Dirección de Admisión (todos los permisos, incluye Monitoreo) |
 | Jesús Tavara García | jtavara@unp.edu.pe | `Verifica#2027` | Verificación de documentos |
 | Ivan Yamil Jaramillo Nuñez | ijaramillo@unp.edu.pe | `Tesoreria#2027` | Tesorería |
 | Ricardo Emmanuel Rivas Rivas | rrivas@unp.edu.pe | `Ayuda#2027` | Mesa de ayuda |
