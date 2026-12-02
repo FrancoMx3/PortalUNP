@@ -3,8 +3,7 @@
 // La contraseña se toma de la variable NUEVA_CLAVE o se genera y se muestra una sola vez.
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
-const mysql = require('mysql2/promise');
-const { DB } = require('../config');
+const pool = require('./pool');
 const { ROLES } = require('../security/permisos');
 
 function argumento(nombre) {
@@ -29,9 +28,8 @@ function argumento(nombre) {
     console.error('La contraseña debe tener al menos 10 caracteres.');
     process.exit(1);
   }
-  const conn = await mysql.createConnection(DB);
   try {
-    await conn.execute(
+    await pool.execute(
       'INSERT INTO usuarios (nombres, apellidos, email, password_hash, rol, cargo) VALUES (?, ?, ?, ?, ?, ?)',
       [datos.nombres, datos.apellidos, datos.email, await bcrypt.hash(clave, 10), datos.rol, datos.cargo]
     );
@@ -41,6 +39,6 @@ function argumento(nombre) {
     console.error(error.code === 'ER_DUP_ENTRY' ? 'Ya existe un usuario con ese correo.' : error.message);
     process.exitCode = 1;
   } finally {
-    await conn.end();
+    await pool.end();
   }
 })();
