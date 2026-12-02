@@ -43,6 +43,13 @@ CREATE TABLE IF NOT EXISTS aulas (
   UNIQUE KEY uq_aulas_codigo (codigo)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Imágenes cifradas del postulante cuando ALMACENAMIENTO=bd (despliegue en AWS).
+CREATE TABLE IF NOT EXISTS archivos (
+  nombre VARCHAR(48) PRIMARY KEY,
+  contenido MEDIUMBLOB NOT NULL,
+  creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS postulantes (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nombres VARCHAR(80) NOT NULL,

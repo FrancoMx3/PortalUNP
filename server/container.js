@@ -1,7 +1,7 @@
 const bcrypt = require('bcryptjs');
 const {
   MONTO_INSCRIPCION, UPLOADS_DIR, ARCHIVOS_CLAVE, TICKET_CLAVE, BASE_URL, PROCESO_CODIGO, CONVOCATORIA, SEDE_EXAMEN,
-  VERSION
+  VERSION, ALMACENAMIENTO
 } = require('./config');
 const { logger } = require('./infrastructure/logger');
 const pool = require('./db/pool');
@@ -41,7 +41,7 @@ function crearServicios() {
     convocatoria: CONVOCATORIA,
     sede: SEDE_EXAMEN
   });
-  const almacenamiento = crearAlmacenamientoArchivos(UPLOADS_DIR, ARCHIVOS_CLAVE);
+  const almacenamiento = crearAlmacenamientoArchivos(UPLOADS_DIR, ARCHIVOS_CLAVE, { modo: ALMACENAMIENTO, pool });
   const perfilService = crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento, ticketService });
   const hasher = bcrypt;
   const registroService = crearServicioRegistro({
