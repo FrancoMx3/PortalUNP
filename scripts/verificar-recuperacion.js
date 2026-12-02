@@ -13,6 +13,7 @@ const sufijo = crypto.randomBytes(8).toString('hex');
 const origen = 'portalunp_ensayo_' + sufijo;
 const destino = 'portalunp_rec_' + sufijo;
 Object.assign(process.env, { DB_NAME: origen, ALMACENAMIENTO: 'bd', DB_SSL: 'no', HTTPS: 'no',
+  RESPALDO_ORIGEN: 'local', RESPALDO_CLIENTE: 'mysql',
   ARCHIVOS_CLAVE: crypto.randomBytes(32).toString('hex'), RESPALDO_CLAVE: crypto.randomBytes(32).toString('hex'),
   JWT_SECRET: crypto.randomBytes(32).toString('hex'), RESPALDO_CRON: '*/2 * * * * *' });
 const { DB, ARCHIVOS_CLAVE } = require('../server/config');

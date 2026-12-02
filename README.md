@@ -4,7 +4,7 @@ Sistema web para el proceso de admisión: registro del postulante en tres pasos,
 
 Proyecto del curso **Integrador I: Sistemas Software** (UTP, sede Piura). Los datos institucionales (escuelas, aulas, turnos y montos) son **simulados** a partir de información pública de la UNP.
 
-El repositorio contiene la versión 1.2.0. La demostración pública ejecuta la versión 1.1.0 con Elastic Beanstalk, RDS MySQL y CloudFront. [Abrir PortalUNP](https://d2yziglyitvr48.cloudfront.net/) · [Consultar la salud del servicio](https://d2yziglyitvr48.cloudfront.net/api/salud).
+PortalUNP 1.2.0 se ejecuta en Elastic Beanstalk con RDS MySQL y CloudFront. [Abrir PortalUNP](https://d2yziglyitvr48.cloudfront.net/) · [Consultar la salud del servicio](https://d2yziglyitvr48.cloudfront.net/api/salud).
 
 ## Integrantes y responsabilidades
 
@@ -31,7 +31,7 @@ Node.js 20 o superior · Express 4 · MySQL 8 · `node:test` · HTML, CSS y Java
 
 | Tema | Dónde verlo | Cómo comprobarlo |
 | --- | --- | --- |
-| Pruebas de software | `tests/` (8 archivos, 39 pruebas) · `.github/workflows/ci.yml` | `npm test` · `npm run test:cobertura` · pestaña **Actions** de GitHub |
+| Pruebas de software | `tests/` y el ensayo de recuperación con MySQL en `.github/workflows/ci.yml` | `npm test` · `npm run test:cobertura` · pestaña **Actions** de GitHub |
 | Seguridad | `server/security/` (cabeceras, sesión, permisos) · `server/middleware/limiters.js` · `server/infrastructure/almacenamientoArchivos.js` · `tests/seguridad.test.js` | `npm audit --omit=dev` · cabeceras de cualquier respuesta (F12 › Red) · roles en `admin.html` |
 | Empaquetado | `scripts/empaquetar.js` · `Procfile` · `.ebextensions/` · `.platform/` | `npm run empaquetar` → `dist/portalunp-v1.2.0.zip` · artefacto `portalunp-aws` en Actions |
 | Despliegue | `.ebextensions/01_entorno.config` · `server/config.js` · `server/db/inicializar.js` | URL de CloudFront · `GET /api/salud` |
@@ -48,6 +48,44 @@ El responsable de operaciones mantiene una sola instancia de `npm run respaldo:c
 5. Ejecuta `npm run respaldo:verificar` para ensayar en esquemas temporales con datos ficticios. Requiere un usuario de MySQL local autorizado a crear y eliminar esquemas de ensayo. El cron de prueba se dispara cada dos segundos. El ensayo comprueba la caducidad de una copia antigua, la recuperación de 13 tablas, dos postulantes, un pago y un documento descifrado. También comprueba el rechazo de una copia alterada y de un destino ocupado. Los esquemas y archivos de ensayo se eliminan al finalizar.
 
 Con una ejecución diaria correcta, la pérdida de datos entre copias puede alcanzar 24 horas. El responsable repite el ensayo después de cambios de esquema o claves. Para probar este procedimiento utiliza la base local con documentos en MySQL. El modo de almacenamiento en disco necesita un respaldo adicional de la carpeta de documentos.
+
+### Copiar desde RDS y comprobar la recuperación
+
+**Origen.** Ejecuta el script en un equipo con conectividad privada ya disponible hacia RDS, Node.js 22, las dependencias del proyecto y un cliente de volcado. Para el cron de Node instala también las dependencias de desarrollo en ese equipo con `npm ci --include=dev`. Comprueba con `mysqldump --version` o `mariadb-dump --version` qué cliente está instalado. Usa un directorio de copias exclusivo para este origen. La misma instancia de la web puede ser reemplazada en un despliegue; conserva una copia cifrada fuera de ella. Antes de programar lecturas, almacenamiento o transferencias en AWS, verifica su cobertura en la cuenta.
+
+Guarda en un archivo privado fuera del repositorio (por ejemplo `$HOME/.portalunp-rds.env`, permiso 600 en Linux) estas variables. Sustituye los valores de ejemplo. La CA debe ser el paquete oficial de RDS, legible y persistente. Usa una cuenta con permisos de lectura del esquema suficientes para el cliente de volcado.
+
+```dotenv
+DB_HOST=ENDPOINT_PRIVADO_DE_RDS
+DB_PORT=3306
+DB_NAME=portal_unp
+DB_USER=USUARIO_DE_RESPALDO
+DB_PASSWORD=CONTRASENA_DE_MYSQL
+DB_SSL=si
+ALMACENAMIENTO=bd
+RESPALDO_ORIGEN=rds
+RESPALDO_CLIENTE=mariadb
+RESPALDO_CA=/ruta/privada/global-bundle.pem
+RESPALDO_DIR=/ruta/privada/copias-portalunp-rds
+RESPALDO_CLAVE=CLAVE_DE_64_CARACTERES_HEXADECIMALES
+```
+
+Selecciona `RESPALDO_CLIENTE=mysql` si utilizas Oracle MySQL. Ambos clientes verifican el certificado y el nombre DNS del servidor. Usa una sesión dedicada sin variables de conexión heredadas. Desde la raíz de la copia operativa del proyecto:
+
+```bash
+node --env-file="$HOME/.portalunp-rds.env" scripts/respaldo.js crear
+node --env-file="$HOME/.portalunp-rds.env" scripts/respaldo.js cron
+```
+
+El primer comando debe emitir `RESPALDO_OK` con el identificador de la carpeta que contiene `datos.enc` y `formato.json`. El segundo permanece activo, emite `CRON_INICIADO` y genera un nuevo `RESPALDO_OK` a las 02:00 de Lima. Para operación diaria usa una sola instancia del proceso bajo un supervisor que reinicie al arrancar el equipo y conserve su salida. Para acreditar una ejecución programada conserva ambos eventos y comprueba que la carpeta de esa ejecución existe. El mensaje de inicio por sí solo acredita únicamente el arranque. Para ensayar inmediatamente con datos ficticios usa `npm run respaldo:verificar` contra MySQL local.
+
+**Restauración de prueba.** Transfiere únicamente la carpeta de la copia cifrada a un equipo con MySQL local. Lleva la clave por separado. Prepara otro archivo privado con `RESPALDO_ORIGEN=local`, `DB_HOST=127.0.0.1`, puerto y credenciales del MySQL **de ese equipo**, `DB_NAME=portal_unp`, `ALMACENAMIENTO=bd`, el directorio padre de la copia y la misma `RESPALDO_CLAVE`. Instala el cliente de importación correspondiente al volcado (`mysql` o `mariadb`). El destino debe ser un esquema nuevo.
+
+```bash
+node --env-file="$HOME/.portalunp-local.env" scripts/respaldo.js restaurar ID_DE_LA_COPIA portalunp_rec_exposicion
+```
+
+Conserva el evento `RESTAURACION_OK`. En el esquema recuperado compara el número de tablas, postulantes y pagos con los del momento de la copia. Abre un documento ficticio con una instancia local de la aplicación apuntada al esquema recuperado y con la `ARCHIVOS_CLAVE` original. Este procedimiento comprueba una copia lógica de RDS en un destino local. Los snapshots administrados de RDS tienen su propio calendario y retención.
 
 ## Consulta institucional y reportes
 
