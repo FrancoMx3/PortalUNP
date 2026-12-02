@@ -113,9 +113,11 @@ function crearLogger({
       };
     },
     cerrar() {
-      if (flujo) flujo.end();
+      const actual = flujo;
       flujo = null;
       diaActual = null;
+      if (!actual) return Promise.resolve();
+      return new Promise((resolve) => actual.end(resolve));
     }
   };
 }

@@ -17,8 +17,7 @@ test('el logger escribe una línea JSON por evento en el archivo del día', asyn
   log.warn('LIMITE_EXCEDIDO', { tipo: 'solicitud', estado: 429 });
   log.evento({ accion: 'PAGO_REGISTRADO', actorTipo: 'POSTULANTE', actorId: 7 });
   log.error('EXCEPCION', { tipo: 'excepcion', error: 'fallo' });
-  log.cerrar();
-  await new Promise((r) => setTimeout(r, 50));
+  await log.cerrar();
 
   const archivo = path.join(carpeta, 'portalunp-2027-03-21.log');
   const lineas = fs.readFileSync(archivo, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
