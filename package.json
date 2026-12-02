@@ -28,14 +28,12 @@
     "express-rate-limit": "^7.5.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.0",
-    "mysql2": "^3.11.0"
+    "mysql2": "^3.11.0",
+    "node-cron": "4.2.1"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/FrancoMx3/PortalUNP.git"
   },
-  "private": true,
-  "devDependencies": {
-    "node-cron": "4.2.1"
-  }
+  "private": true
 }
