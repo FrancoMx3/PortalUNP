@@ -39,6 +39,10 @@ async function inicializarBaseDatos({ reset = false, demo = false, avisar = () =
     await conn.query(`CREATE DATABASE IF NOT EXISTS \`${DB.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     await conn.query(`USE \`${DB.database}\``);
     await conn.query(sql);
+    const [[columna]] = await conn.query("SHOW COLUMNS FROM usuarios LIKE 'rol'");
+    if (columna.Type === "enum('DIRECTOR','VERIFICADOR','TESORERIA','MESA_AYUDA')") {
+      await conn.query("ALTER TABLE usuarios MODIFY rol ENUM('DIRECTOR','VERIFICADOR','TESORERIA','MESA_AYUDA','INSTITUCION') NOT NULL");
+    }
     if (demo) await crearUsuariosDemo(conn, avisar);
     avisar(`Base de datos "${DB.database}" lista.`);
   } finally {

@@ -2,6 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-02
+
+- Perfil de consulta para instituciones educativas y migración del esquema de usuarios.
+- Filtro por fecha de alta en estadísticas de inscripción, pagos, estados y exportación CSV.
+- Copia diaria cifrada de MySQL local, retención de siete días y restauración en un esquema nuevo.
+- Ensayo reproducible de permisos, cron, integridad y recuperación con MySQL en integración continua.
+
 ## [1.1.0] - 2026-12-02
 
 ### Agregado

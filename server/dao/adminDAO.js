@@ -2,6 +2,21 @@ const ejecutarTransaccion = require('../db/transaccion');
 
 const ESTADOS_DOCUMENTOS = ['Pendiente', 'Aprobado', 'Observado'];
 
+// El período corresponde al alta del postulante. La fecha final incluye el día completo.
+function periodo({ desde, hasta } = {}) {
+  const valores = [];
+  let sql = '';
+  if (desde) {
+    sql += ' AND p.creado_en >= ?';
+    valores.push(desde);
+  }
+  if (hasta) {
+    sql += ' AND p.creado_en <= ?';
+    valores.push(hasta + ' 23:59:59.999999');
+  }
+  return { sql, valores };
+}
+
 function crearAdminDAO(pool) {
   return {
     async listarPostulantes({ texto = '', estado = '', area = '', pagina = 1, porPagina = 20 } = {}) {
@@ -123,49 +138,54 @@ function crearAdminDAO(pool) {
       return resultado.affectedRows === 1;
     },
 
-    async resumen() {
+    async resumen(rango) {
+      const { sql, valores } = periodo(rango);
       const [[fila]] = await pool.query(
         `SELECT
-           (SELECT COUNT(*) FROM postulantes WHERE registro_completo = 1) AS registrados,
-           (SELECT COUNT(*) FROM postulantes WHERE registro_completo = 0) AS borradores,
-           (SELECT COUNT(*) FROM pagos WHERE estado = 'Validado') AS pagos,
-           (SELECT COALESCE(SUM(monto), 0) FROM pagos WHERE estado = 'Validado') AS recaudado,
-           (SELECT COUNT(*) FROM postulantes WHERE registro_completo = 1 AND estado_documentos = 'Pendiente') AS pendientes,
-           (SELECT COUNT(*) FROM postulantes WHERE estado_documentos = 'Aprobado') AS aprobados,
-           (SELECT COUNT(*) FROM postulantes WHERE estado_documentos = 'Observado') AS observados`
+           COUNT(CASE WHEN p.registro_completo = 1 THEN 1 END) AS registrados,
+           COUNT(CASE WHEN p.registro_completo = 0 THEN 1 END) AS borradores,
+           COUNT(pg.id) AS pagos, COALESCE(SUM(pg.monto), 0) AS recaudado,
+           COUNT(CASE WHEN p.registro_completo = 1 AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
+           COUNT(CASE WHEN p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
+           COUNT(CASE WHEN p.estado_documentos = 'Observado' THEN 1 END) AS observados
+         FROM postulantes p LEFT JOIN pagos pg ON pg.postulante_id = p.id AND pg.estado = 'Validado'
+         WHERE 1=1${sql}`, valores
       );
       return fila;
     },
 
-    async postulantesPorArea() {
+    async postulantesPorArea(rango) {
+      const { sql, valores } = periodo(rango);
       const [filas] = await pool.query(
         `SELECT a.codigo, a.nombre, t.nombre AS turno,
                 SUM(e.vacantes) AS vacantes,
                 (SELECT COUNT(*) FROM postulantes p JOIN escuelas e2 ON e2.id = p.escuela_id
-                  WHERE e2.area_id = a.id AND p.registro_completo = 1) AS postulantes
+                  WHERE e2.area_id = a.id AND p.registro_completo = 1${sql}) AS postulantes
            FROM areas a
            JOIN turnos t ON t.id = a.turno_id
            JOIN escuelas e ON e.area_id = a.id
           GROUP BY a.id, a.codigo, a.nombre, t.nombre
-          ORDER BY a.codigo`
+          ORDER BY a.codigo`, valores
       );
       return filas;
     },
 
-    async postulantesPorEscuela() {
+    async postulantesPorEscuela(rango) {
+      const { sql, valores } = periodo(rango);
       const [filas] = await pool.query(
         `SELECT e.nombre, a.codigo AS area, e.vacantes, COUNT(p.id) AS postulantes
            FROM escuelas e
            JOIN areas a ON a.id = e.area_id
-           LEFT JOIN postulantes p ON p.escuela_id = e.id AND p.registro_completo = 1
+           LEFT JOIN postulantes p ON p.escuela_id = e.id AND p.registro_completo = 1${sql}
           GROUP BY e.id, e.nombre, a.codigo, e.vacantes
           ORDER BY postulantes DESC, e.nombre
-          LIMIT 40`
+          LIMIT 40`, valores
       );
       return filas;
     },
 
-    async exportarPostulantes() {
+    async exportarPostulantes(rango) {
+      const { sql, valores } = periodo(rango);
       const [filas] = await pool.query(
         `SELECT p.id, p.apellidos, p.nombres, p.dni, p.email, p.telefono,
                 e.nombre AS escuela, a.codigo AS area, p.estado_documentos AS estadoDocumentos,
@@ -174,8 +194,8 @@ function crearAdminDAO(pool) {
            LEFT JOIN escuelas e ON e.id = p.escuela_id
            LEFT JOIN areas a ON a.id = e.area_id
            LEFT JOIN pagos pg ON pg.postulante_id = p.id
-          WHERE p.registro_completo = 1
-          ORDER BY p.apellidos, p.nombres`
+          WHERE p.registro_completo = 1${sql}
+          ORDER BY p.apellidos, p.nombres`, valores
       );
       return filas;
     }

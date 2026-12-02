@@ -4,6 +4,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var usuario = null;
   var pagina = 1;
+  var periodoAplicado = "";
+  var consultaReporte = 0;
   var totalPaginas = 1;
   var NOMBRES_DOC = { foto: "Foto del postulante", dni_frente: "DNI (frente)", dni_reverso: "DNI (reverso)" };
 
@@ -104,10 +106,14 @@
     document.querySelectorAll("[data-permiso]").forEach(function (nodo) {
       nodo.classList.toggle("hidden", !puede(nodo.getAttribute("data-permiso")));
     });
-    mostrarTab("postulantes");
+    $("periodoReporte").reset();
+    periodoAplicado = "";
+    mostrarTab(puede("ver_postulantes") ? "postulantes" : "reportes");
   }
 
   $("salir").onclick = function () {
+    consultaReporte++;
+    ["resumen", "repArea", "repEscuela", "repAulas", "listaPostulantes"].forEach(function (id) { limpiar($(id)); });
     clearInterval(temporizadorMonitoreo);
     api("/api/admin/logout", { method: "POST" }).catch(function () {});
     usuario = null;
@@ -333,8 +339,23 @@
   }
 
   // ---------- Reportes ----------
-  function cargarReportes() {
-    api("/api/admin/reportes").then(function (r) {
+  $("periodoReporte").onsubmit = function (evento) {
+    evento.preventDefault();
+    var desde = $("altaDesde").value;
+    var hasta = $("altaHasta").value;
+    if (desde && hasta && desde > hasta) return toast("La fecha inicial debe ser anterior o igual a la final.");
+    var parametros = new URLSearchParams();
+    if (desde) parametros.set("desde", desde);
+    if (hasta) parametros.set("hasta", hasta);
+    cargarReportes(parametros.size ? "?" + parametros.toString() : "");
+  };
+
+  function cargarReportes(periodo) {
+    if (periodo === undefined) periodo = periodoAplicado;
+    var consulta = ++consultaReporte;
+    api("/api/admin/reportes" + periodo).then(function (r) {
+      if (consulta !== consultaReporte) return;
+      periodoAplicado = periodo;
       var tarjetas = [
         ["Postulantes registrados", r.resumen.registrados],
         ["Registros sin completar", r.resumen.borradores],
@@ -362,7 +383,7 @@
     }).catch(manejarError);
   }
 
-  $("exportar").onclick = function () { location.href = "/api/admin/reportes/postulantes.csv"; };
+  $("exportar").onclick = function () { location.href = "/api/admin/reportes/postulantes.csv" + periodoAplicado; };
 
   // ---------- Auditoría ----------
   function cargarAuditoria() {

@@ -128,3 +128,24 @@ test('el inicio de sesión del personal responde igual si el correo no existe', 
   const { servicio } = crearServicio();
   await assert.rejects(servicio.iniciarSesion('nadie@unp.edu.pe', 'x'), (e) => e.status === 401 && e.message === 'Correo o contraseña incorrectos.');
 });
+
+test('la institución consulta estadísticas y carece de acceso a fichas, exportación y cambios', async () => {
+  const { servicio } = crearServicio();
+  const usuario = { rol: 'INSTITUCION' };
+  assert.deepEqual(permisosDe(usuario.rol), ['ver_reportes']);
+  assert.equal((await servicio.reportes(usuario)).resumen.recaudado, undefined);
+  for (const operacion of [servicio.listarPostulantes(usuario, {}), servicio.exportarCsv(usuario),
+    servicio.verificarDocumentos(usuario, 7, { resultado: 'Aprobado' })]) {
+    await assert.rejects(operacion, { status: 403 });
+  }
+});
+
+test('reportes y CSV rechazan fechas inexistentes, duplicadas e intervalos invertidos', async () => {
+  const { servicio } = crearServicio();
+  for (const rango of [{ desde: '2026-02-29' }, { hasta: 'texto' }, { desde: ['2026-01-01'] },
+    { desde: '2026-06-03', hasta: '2026-06-02' }]) {
+    await assert.rejects(servicio.reportes(USUARIOS.director, rango), { status: 400 });
+    await assert.rejects(servicio.exportarCsv(USUARIOS.director, rango), { status: 400 });
+  }
+  await servicio.reportes(USUARIOS.director, { desde: '2028-02-29', hasta: '2028-02-29' });
+});

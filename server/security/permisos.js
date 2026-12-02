@@ -14,6 +14,10 @@ const PERMISOS = {
 };
 
 const ROLES = {
+  INSTITUCION: {
+    nombre: 'Institución educativa',
+    permisos: ['ver_reportes']
+  },
   DIRECTOR: {
     nombre: 'Dirección de Admisión',
     permisos: Object.keys(PERMISOS)

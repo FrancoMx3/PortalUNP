@@ -20,7 +20,7 @@ git(['archive', '--format=zip', `--output=${destino}`, 'HEAD']);
 
 const contenido = git(['ls-tree', '-r', '--name-only', 'HEAD']).split('\n');
 const ignorados = ['tests/', '.github/'];
-const incluidos = contenido.filter((f) => !ignorados.some((i) => f.startsWith(i)));
+const incluidos = contenido.filter((f) => f !== '.editorconfig' && !ignorados.some((i) => f.startsWith(i)));
 const obligatorios = ['package.json', 'package-lock.json', 'Procfile', 'server/server.js', 'server/db/schema.sql',
   '.ebextensions/01_entorno.config', '.platform/nginx/conf.d/portalunp.conf'];
 const faltan = obligatorios.filter((f) => !incluidos.includes(f));

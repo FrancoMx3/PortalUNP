@@ -95,11 +95,11 @@ function crearControladorAdministracion(adminService, sesionService, eventos = e
     },
 
     reportes: async (req, res) => {
-      res.json(await adminService.reportes(req.personal));
+      res.json(await adminService.reportes(req.personal, req.query));
     },
 
     exportarCsv: async (req, res) => {
-      const { total, csv } = await adminService.exportarCsv(req.personal);
+      const { total, csv } = await adminService.exportarCsv(req.personal, req.query);
       await evento(req, 'EXPORTACION', null, `${total} postulantes`);
       res.type('text/csv; charset=utf-8');
       res.set('Content-Disposition', 'attachment; filename="postulantes_admision_2027-II.csv"');

@@ -1,6 +1,6 @@
 {
   "name": "portal-unp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Portal de Admisión de la Universidad Nacional de Piura (Node.js + Express + MySQL)",
   "main": "server/server.js",
   "scripts": {
@@ -9,6 +9,10 @@
     "test": "node --test",
     "test:cobertura": "node --test --experimental-test-coverage",
     "db:init": "node server/db/init.js",
+    "respaldo:crear": "node scripts/respaldo.js crear",
+    "respaldo:cron": "node scripts/respaldo.js cron",
+    "respaldo:restaurar": "node scripts/respaldo.js restaurar",
+    "respaldo:verificar": "node scripts/verificar-recuperacion.js",
     "db:reset": "node server/db/init.js --reset",
     "usuario:crear": "node server/db/crearUsuario.js",
     "empaquetar": "node scripts/empaquetar.js"
@@ -30,5 +34,8 @@
     "type": "git",
     "url": "https://github.com/FrancoMx3/PortalUNP.git"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "node-cron": "4.2.1"
+  }
 }

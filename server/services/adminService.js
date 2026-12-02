@@ -23,6 +23,18 @@ function celdaCsv(valor) {
   return /[",;\n]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
 }
 
+function rangoRegistro({ desde, hasta } = {}) {
+  for (const fecha of [desde, hasta]) {
+    if (fecha === undefined) continue;
+    if (typeof fecha !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(fecha)
+        || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha) {
+      throw new ApplicationError(400, 'Introduce una fecha válida en formato AAAA-MM-DD.');
+    }
+  }
+  if (desde && hasta && desde > hasta) throw new ApplicationError(400, 'La fecha inicial debe ser anterior o igual a la final.');
+  return { desde, hasta };
+}
+
 function crearServicioAdministracion({
   usuarioDAO,
   adminDAO,
@@ -187,22 +199,23 @@ function crearServicioAdministracion({
       return { email: p.email, temporal };
     },
 
-    async reportes(usuario) {
+    async reportes(usuario, filtros) {
       exigir(usuario, 'ver_reportes');
+      const rango = rangoRegistro(filtros);
       const [resumen, porArea, porEscuela, ocupacion] = await Promise.all([
-        adminDAO.resumen(),
-        adminDAO.postulantesPorArea(),
-        adminDAO.postulantesPorEscuela(),
+        adminDAO.resumen(rango),
+        adminDAO.postulantesPorArea(rango),
+        adminDAO.postulantesPorEscuela(rango),
         ticketService ? ticketService.ocupacionAulas() : []
       ]);
       if (!tienePermiso(usuario.rol, 'ver_pagos')) delete resumen.recaudado;
       return { resumen, porArea, porEscuela, ocupacion };
     },
 
-    async exportarCsv(usuario) {
+    async exportarCsv(usuario, filtros) {
       exigir(usuario, 'exportar');
       const sensibles = tienePermiso(usuario.rol, 'ver_datos_sensibles');
-      const filas = await adminDAO.exportarPostulantes();
+      const filas = await adminDAO.exportarPostulantes(rangoRegistro(filtros));
       const encabezado = ['Código', 'Apellidos', 'Nombres', 'DNI', 'Correo institucional', 'Escuela', 'Área',
         'Documentos', 'Referencia de pago', 'Monto', 'Registro completo'];
       const lineas = filas.map((f) => [
