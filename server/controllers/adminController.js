@@ -2,7 +2,7 @@ const { MIME } = require('../models/documento');
 const { iniciarSesionPersonal, leerToken, cerrarCookies, DURACION } = require('../security/session');
 const { eventosNulos } = require('../services/eventosService');
 
-function crearControladorAdministracion(adminService, sesionService, eventos = eventosNulos) {
+function crearControladorAdministracion(adminService, sesionService, eventos = eventosNulos, monitoreo = null) {
   function evento(req, accion, postulanteId, detalle) {
     return eventos.registrar({
       actorTipo: 'PERSONAL',
@@ -104,6 +104,11 @@ function crearControladorAdministracion(adminService, sesionService, eventos = e
       res.type('text/csv; charset=utf-8');
       res.set('Content-Disposition', 'attachment; filename="postulantes_admision_2027-II.csv"');
       res.send(csv);
+    },
+
+    monitoreo: async (req, res) => {
+      if (!monitoreo) return res.status(404).json({ error: 'Monitoreo no disponible.' });
+      res.json(await monitoreo.estado({ limite: req.query.limite, nivel: req.query.nivel }));
     },
 
     auditoria: async (req, res) => {

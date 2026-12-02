@@ -20,6 +20,7 @@ function crearRutasAdministracion(controlador, { requirePersonal, requirePermiso
   router.get('/admin/reportes', requirePermiso('ver_reportes'), asyncHandler(controlador.reportes));
   router.get('/admin/reportes/postulantes.csv', requirePermiso('exportar'), asyncHandler(controlador.exportarCsv));
   router.get('/admin/auditoria', requirePermiso('ver_auditoria'), asyncHandler(controlador.auditoria));
+  router.get('/admin/monitoreo', requirePermiso('ver_auditoria'), asyncHandler(controlador.monitoreo));
   return router;
 }
 
