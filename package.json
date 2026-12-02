@@ -10,10 +10,11 @@
     "test:cobertura": "node --test --experimental-test-coverage",
     "db:init": "node server/db/init.js",
     "db:reset": "node server/db/init.js --reset",
-    "usuario:crear": "node server/db/crearUsuario.js"
+    "usuario:crear": "node server/db/crearUsuario.js",
+    "empaquetar": "node scripts/empaquetar.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
