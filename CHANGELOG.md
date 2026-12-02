@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.1.0] - 2026-12-02
+
+### Agregado
+- Preparación para AWS Elastic Beanstalk: `Procfile`, `.ebextensions/` (variables, salud mejorada, envío de logs a CloudWatch) y `.platform/` (tamaño máximo de subida en Nginx).
+- Variables `RDS_*` de Elastic Beanstalk, conexión TLS con Amazon RDS (`DB_SSL`) e inicialización de la base al arrancar (`BD_INICIALIZAR`).
+- Almacenamiento de las imágenes cifradas en MySQL (`ALMACENAMIENTO=bd`), porque el disco de la instancia no es permanente.
+- Pestaña **Monitoreo** en el panel del personal y `GET /api/admin/monitoreo`: salud, solicitudes, percentil 95, errores y últimos eventos del log.
+- Logs en formato JSON por consola (`LOG_FORMATO=json`) para CloudWatch Logs.
+- Empaquetado con `npm run empaquetar` y flujo de integración continua en GitHub Actions (pruebas, cobertura, auditoría y paquete).
+- 5 pruebas nuevas (`tests/despliegue.test.js`) y verificación de permisos del monitoreo.
+
+### Cambiado
+- `HTTPS` controla las cookies `Secure`, HSTS y `upgrade-insecure-requests`.
+- Las consultas periódicas a `/api/salud` y al monitoreo solo se registran si fallan.
+- Se retiraron del repositorio la guía de hosting, `LEEME.txt`, `CONTRIBUTING.md` y el informe en PDF; el README resume lo necesario.
+
 ## [1.0.1] - 2026-11-28
 
 ### Corregido
