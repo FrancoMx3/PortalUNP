@@ -254,6 +254,16 @@ label {
     text-align: center
 }
 
+.login-links {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.login-links a {
+    color: var(--ink);
+    text-underline-offset: 3px;
+}
+
 .top {
     background: linear-gradient(160deg, var(--coral), var(--coral2));
     color: #fff;
