@@ -22,6 +22,12 @@ function claveArchivos() {
   return IS_PROD ? null : derivarClave('archivos');
 }
 
+function activado(nombre, porDefecto) {
+  const valor = (process.env[nombre] || '').trim().toLowerCase();
+  if (!valor) return porDefecto;
+  return ['1', 'si', 'sí', 'true', 'yes'].includes(valor);
+}
+
 function proxyConfiable() {
   const valor = (process.env.TRUST_PROXY || '').trim();
   if (!valor) return false;
@@ -36,6 +42,14 @@ module.exports = {
   IS_TEST,
   BASE_URL: (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/+$/, ''),
   TRUST_PROXY: proxyConfiable(),
+  // HTTPS activo delante de la aplicación (CloudFront, balanceador o Nginx con certificado).
+  // Activa cookies Secure, HSTS y upgrade-insecure-requests. Por defecto sigue a NODE_ENV.
+  HTTPS: activado('HTTPS', IS_PROD),
+  // disco: uploads/ del servidor · bd: tabla archivos de MySQL (recomendado en AWS, el disco de la instancia no es permanente)
+  ALMACENAMIENTO: (process.env.ALMACENAMIENTO || 'disco').trim().toLowerCase() === 'bd' ? 'bd' : 'disco',
+  BD_INICIALIZAR: activado('BD_INICIALIZAR', false),
+  USUARIOS_DEMO: activado('USUARIOS_DEMO', !IS_PROD),
+  LOG_FORMATO: (process.env.LOG_FORMATO || (IS_PROD ? 'json' : 'texto')).trim().toLowerCase(),
   VIEWS_DIR: path.join(__dirname, 'views'),
   UPLOADS_DIR: path.join(ROOT, 'uploads'),
   LOG_DIR: path.resolve(ROOT, process.env.LOG_DIR || 'logs'),
@@ -48,11 +62,13 @@ module.exports = {
   JWT_SECRET,
   ARCHIVOS_CLAVE: claveArchivos(),
   TICKET_CLAVE: derivarClave('ticket'),
+  // Acepta también las variables RDS_* que Elastic Beanstalk crea cuando la base de datos se agrega al entorno.
   DB: {
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || '',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'portal_unp'
+    host: process.env.DB_HOST || process.env.RDS_HOSTNAME || 'localhost',
+    port: Number(process.env.DB_PORT || process.env.RDS_PORT) || 3306,
+    user: process.env.DB_USER || process.env.RDS_USERNAME || '',
+    password: process.env.DB_PASSWORD || process.env.RDS_PASSWORD || '',
+    database: process.env.DB_NAME || process.env.RDS_DB_NAME || 'portal_unp',
+    ssl: activado('DB_SSL', false)
   }
 };

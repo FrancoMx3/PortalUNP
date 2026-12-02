@@ -39,7 +39,7 @@ function crearApp(servicios) {
   if (d.catalogoService) app.use('/api', crearRutasCatalogo(crearControladorCatalogo(d.catalogoService)));
   if (d.ticketService) app.use('/api', crearRutasVerificacion(crearControladorVerificacion(d.ticketService)));
   if (d.adminService) {
-    app.use('/api', crearRutasAdministracion(crearControladorAdministracion(d.adminService, d.sesionService, eventos), auth));
+    app.use('/api', crearRutasAdministracion(crearControladorAdministracion(d.adminService, d.sesionService, eventos, d.monitoreoService), auth));
   }
   app.use('/api', (req, res) => res.status(404).json({ error: 'Ruta no encontrada.' }));
   app.use(express.static(VIEWS_DIR));

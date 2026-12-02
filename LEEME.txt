@@ -1,6 +1,0 @@
-PortalUNP - Portal de Admisión de la Universidad Nacional de Piura
-1. npm ci
-2. Copia .env.example como .env y completa DB_USER, DB_PASSWORD y JWT_SECRET.
-3. Inicia MySQL y ejecuta npm run db:init (o npm run db:reset si vienes de la versión 0.3).
-4. npm start y abre http://localhost:3000 (postulante) o http://localhost:3000/admin.html (personal).
-En PowerShell puedes usar npm.cmd si la política de ejecución bloquea npm.ps1.

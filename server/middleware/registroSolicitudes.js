@@ -1,16 +1,20 @@
 // Registra cada solicitud a la API con su estado y duración. No guarda cuerpos ni parámetros
-// de consulta para no escribir datos personales en los logs.
+// de consulta para no escribir datos personales en los logs. Las consultas periódicas de salud y del
+// panel de monitoreo solo se registran si fallan, para no llenar el log.
+const RUTAS_PERIODICAS = new Set(['/api/salud', '/api/admin/monitoreo']);
+
 function registroSolicitudes(log) {
   return function registrar(req, res, next) {
     const inicio = process.hrtime.bigint();
     res.on('finish', () => {
-      const esApi = req.originalUrl.startsWith('/api/');
-      if (!esApi && res.statusCode < 400) return;
+      const ruta = req.originalUrl.split('?')[0];
+      const esApi = ruta.startsWith('/api/');
+      if (res.statusCode < 400 && (!esApi || RUTAS_PERIODICAS.has(ruta))) return;
       const ms = Number(process.hrtime.bigint() - inicio) / 1e6;
       const datos = {
         tipo: 'solicitud',
         metodo: req.method,
-        ruta: req.originalUrl.split('?')[0],
+        ruta,
         estado: res.statusCode,
         ms: Math.round(ms * 10) / 10,
         ip: req.ip

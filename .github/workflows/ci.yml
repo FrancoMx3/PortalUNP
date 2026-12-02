@@ -1,0 +1,45 @@
+# Integración continua: en cada push o pull request a main y develop se ejecutan las pruebas,
+# la cobertura y la auditoría de dependencias, y se genera el paquete de despliegue para AWS.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  pruebas:
+    name: Pruebas, seguridad y empaquetado
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Pruebas automatizadas (node:test)
+        run: npm test
+
+      - name: Cobertura de código
+        run: npm run test:cobertura
+
+      - name: Auditoría de dependencias
+        run: npm audit --omit=dev
+
+      - name: Empaquetar para AWS Elastic Beanstalk
+        run: npm run empaquetar
+
+      - name: Publicar el paquete como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: portalunp-aws
+          path: dist/*.zip
+          retention-days: 30

@@ -167,6 +167,7 @@ test('el panel del personal exige sesión, respeta los permisos del rol y la ver
     body: JSON.stringify({ resultado: 'Aprobado' })
   });
   assert.equal(verificar.status, 403);
+  assert.equal((await fetch(`${base}/api/admin/monitoreo`, { headers: { Cookie: cookie } })).status, 403);
 
   await fetch(`${base}/api/admin/logout`, { method: 'POST', headers: { Cookie: cookie } });
   assert.equal((await fetch(`${base}/api/admin/me`, { headers: { Cookie: cookie } })).status, 401);

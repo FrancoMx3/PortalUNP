@@ -108,6 +108,7 @@
   }
 
   $("salir").onclick = function () {
+    clearInterval(temporizadorMonitoreo);
     api("/api/admin/logout", { method: "POST" }).catch(function () {});
     usuario = null;
     $("panel").classList.add("hidden");
@@ -116,7 +117,7 @@
 
   // ---------- Pestañas ----------
   function mostrarTab(nombre) {
-    ["postulantes", "reportes", "auditoria"].forEach(function (t) {
+    ["postulantes", "reportes", "auditoria", "monitoreo"].forEach(function (t) {
       $("tab-" + t).classList.toggle("hidden", t !== nombre);
     });
     document.querySelectorAll("#tabs button").forEach(function (b) {
@@ -125,6 +126,11 @@
     if (nombre === "postulantes") cargarPostulantes();
     if (nombre === "reportes") cargarReportes();
     if (nombre === "auditoria") cargarAuditoria();
+    clearInterval(temporizadorMonitoreo);
+    if (nombre === "monitoreo") {
+      cargarMonitoreo();
+      temporizadorMonitoreo = setInterval(cargarMonitoreo, 15000);
+    }
   }
 
   document.querySelectorAll("#tabs button").forEach(function (b) {
@@ -368,6 +374,65 @@
       });
     }).catch(manejarError);
   }
+
+  // ---------- Monitoreo ----------
+  var temporizadorMonitoreo = null;
+
+  function duracion(segundos) {
+    var h = Math.floor(segundos / 3600), m = Math.floor((segundos % 3600) / 60);
+    return h + " h " + m + " min";
+  }
+
+  function detalleEvento(e) {
+    var partes = [];
+    if (e.metodo) partes.push(e.metodo + " " + e.ruta + " → " + e.estado + " (" + e.ms + " ms)");
+    ["detalle", "error", "estado", "version", "actorTipo"].forEach(function (k) {
+      if (e[k] !== undefined && !(e.metodo && k === "estado")) partes.push(k + ": " + e[k]);
+    });
+    return partes.join(" · ") || "—";
+  }
+
+  function cargarMonitoreo() {
+    var nivel = $("monNivel").value;
+    api("/api/admin/monitoreo?limite=150" + (nivel ? "&nivel=" + nivel : "")).then(function (m) {
+      var s = m.salud, r = m.resumen, q = r.solicitudes;
+      var caja = limpiar($("monSalud"));
+      [
+        ["Estado del sistema", s.estado === "ok" ? "OK" : "DEGRADADO", s.estado === "ok" ? "mon-ok" : "mon-mal"],
+        ["Base de datos", s.bd.estado === "ok" ? s.bd.ms + " ms" : "SIN CONEXIÓN", s.bd.estado === "ok" ? "mon-ok" : "mon-mal"],
+        ["Memoria del proceso", s.memoriaMB + " MB", ""],
+        ["Tiempo activo", duracion(s.tiempoActivoS), ""],
+        ["Errores 5xx", String(q.errores5xx), q.errores5xx ? "mon-mal" : "mon-ok"],
+        ["Versión", "v" + s.version, ""]
+      ].forEach(function (t) {
+        caja.appendChild(el("div", { class: "card " + t[2] }, [el("small", { texto: t[0] }), el("b", { texto: t[1] })]));
+      });
+
+      var sol = limpiar($("monSolicitudes"));
+      [["Solicitudes atendidas", q.total], ["Rechazadas (4xx)", q.rechazadas4xx], ["Errores del servidor (5xx)", q.errores5xx],
+       ["Tiempo promedio", q.promedioMs + " ms"], ["Percentil 95", q.p95Ms + " ms"], ["Máximo", q.maximoMs + " ms"],
+       ["Contando desde", r.desde]].forEach(function (f) { sol.appendChild(fila([f[0], String(f[1])])); });
+
+      var niv = limpiar($("monNiveles"));
+      [["INFO", r.eventosPorNivel.INFO], ["WARN", r.eventosPorNivel.WARN], ["ERROR", r.eventosPorNivel.ERROR],
+       ["Entorno", m.entorno.modo + " · " + m.entorno.plataforma], ["Node.js", m.entorno.node],
+       ["Archivos", m.entorno.almacenamiento === "bd" ? "MySQL (cifrados)" : "Disco (cifrados)"],
+       ["HTTPS", m.entorno.https ? "Activo" : "No"]].forEach(function (f) { niv.appendChild(fila([f[0], String(f[1])])); });
+
+      var tbody = limpiar($("monEventos"));
+      if (!m.eventos.length) vacio(tbody, 4, "Sin eventos en memoria.");
+      m.eventos.forEach(function (e) {
+        tbody.appendChild(fila([e.fecha.replace("T", " ").slice(0, 19), el("span", { class: "mon-nivel n-" + e.nivel, texto: e.nivel }), e.mensaje, detalleEvento(e)]));
+      });
+      $("monActualizado").textContent = "Actualizado " + new Date().toLocaleTimeString() + " · se refresca cada 15 s";
+    }).catch(function (error) {
+      clearInterval(temporizadorMonitoreo);
+      manejarError(error);
+    });
+  }
+
+  $("monRefrescar").onclick = cargarMonitoreo;
+  $("monNivel").onchange = cargarMonitoreo;
 
   api("/api/admin/me").then(entrar).catch(function () {});
 })();

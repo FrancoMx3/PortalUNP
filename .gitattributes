@@ -5,3 +5,8 @@
 *.png binary
 *.jpg binary
 *.pdf binary
+
+# Fuera del paquete de despliegue (npm run empaquetar usa git archive)
+tests/ export-ignore
+.github/ export-ignore
+.editorconfig export-ignore

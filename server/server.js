@@ -1,6 +1,9 @@
 const fs = require('fs');
-const { PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB, VERSION } = require('./config');
+const {
+  PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB, VERSION, BD_INICIALIZAR, USUARIOS_DEMO, ALMACENAMIENTO, HTTPS
+} = require('./config');
 const { logger } = require('./infrastructure/logger');
+const { inicializarBaseDatos } = require('./db/inicializar');
 
 function validarConfiguracion() {
   const errores = [];
@@ -25,11 +28,21 @@ function iniciarServidor() {
 
   const crearApp = require('./app');
   const { pool } = require('./container');
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  if (ALMACENAMIENTO === 'disco') fs.mkdirSync(UPLOADS_DIR, { recursive: true });
   const app = crearApp();
   const server = app.listen(PORT, async () => {
-    log.info('SISTEMA_INICIO', { tipo: 'sistema', version: VERSION, url: `http://localhost:${PORT}`, entorno: IS_PROD ? 'production' : 'development' });
+    log.info('SISTEMA_INICIO', {
+      tipo: 'sistema', version: VERSION, url: `http://localhost:${PORT}`, entorno: IS_PROD ? 'production' : 'development',
+      almacenamiento: ALMACENAMIENTO, https: HTTPS
+    });
     console.log(`Portal UNP en http://localhost:${PORT}`);
+    if (BD_INICIALIZAR) {
+      try {
+        await inicializarBaseDatos({ demo: USUARIOS_DEMO, avisar: (detalle) => log.info('BD_INICIALIZADA', { tipo: 'sistema', detalle }) });
+      } catch (error) {
+        log.error('BD_INICIALIZADA', { tipo: 'excepcion', estado: 'error', error: error.code || error.message });
+      }
+    }
     try {
       await pool.query('SELECT 1');
       log.info('BD_CONEXION', { tipo: 'sistema', estado: 'ok', base: DB.database });
