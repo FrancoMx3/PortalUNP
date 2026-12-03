@@ -1,7 +1,7 @@
 const ApplicationError = require('../models/applicationError');
 const { logger } = require('./logger');
 
-const URL_CONSULTA = 'https://api.apiperu.dev/dni';
+const URL_CONSULTA = 'https://api.decolecta.com/v1/reniec/dni';
 const TIMEOUT_MS = 8000;
 
 function errorConIngresoManual(status, codigo, mensaje) {
@@ -12,7 +12,7 @@ async function consultarIdentidad(
   dni,
   solicitar = fetch,
   registrar = logger(),
-  token = process.env.APIPERUDEV_TOKEN
+  token = process.env.DECOLECTA_TOKEN
 ) {
   if (typeof dni !== 'string' || !/^\d{8}$/.test(dni)) {
     throw new ApplicationError(400, 'El DNI debe tener exactamente ocho dígitos.');
@@ -23,7 +23,7 @@ async function consultarIdentidad(
   let codigoProveedor = null;
   const logSeguro = (nivel, mensaje, etapa) => registrar[nivel](mensaje, {
     tipo: 'integracion_externa',
-    proveedor: 'apiperu.dev',
+    proveedor: 'decolecta.com',
     etapa,
     estadoHttp,
     codigoProveedor,
@@ -38,22 +38,28 @@ async function consultarIdentidad(
 
   let respuesta;
   try {
-    respuesta = await solicitar(URL_CONSULTA, {
-      method: 'POST',
+    const url = `${URL_CONSULTA}?numero=${encodeURIComponent(dni)}`;
+    respuesta = await solicitar(url, {
+      method: 'GET',
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${token.trim()}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ dni })
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.trim()}`
+      }
     });
     estadoHttp = respuesta.status;
-  } catch (error) {
+  } catch {
     logSeguro('warn', 'CONSULTA_DNI_FALLIDA', 'solicitud');
     throw errorConIngresoManual(503, 'PROVEEDOR_NO_DISPONIBLE',
       'El servicio de consulta no respondió. Ingresa los nombres como figuran en el DNI.');
+  }
+
+  if (respuesta.status === 404) {
+    logSeguro('info', 'CONSULTA_DNI_SIN_RESULTADO', 'consulta');
+    throw errorConIngresoManual(404, 'NO_ENCONTRADO',
+      'No se encontraron datos para este DNI. Escribe tus nombres y apellidos tal como aparecen en el documento.');
   }
 
   let cuerpo;
@@ -66,23 +72,16 @@ async function consultarIdentidad(
       'No se pudo recuperar la identidad. Ingresa los nombres como figuran en el DNI.');
   }
 
-  if (codigoProveedor === 'document_not_found') {
-    logSeguro('info', 'CONSULTA_DNI_SIN_RESULTADO', 'consulta');
-    throw errorConIngresoManual(404, 'NO_ENCONTRADO',
-      'No se encontraron datos para este DNI. Escribe tus nombres y apellidos tal como aparecen en el documento.');
-  }
-
-  if (!respuesta.ok || cuerpo?.success !== true || codigoProveedor !== 'found') {
+  if (!respuesta.ok) {
     logSeguro('warn', 'CONSULTA_DNI_FALLIDA', 'consulta');
     throw errorConIngresoManual(503, 'PROVEEDOR_NO_DISPONIBLE',
       'No se pudo recuperar la identidad automáticamente. Ingresa los nombres como figuran en el DNI.');
   }
 
-  const datos = cuerpo.data || {};
-  const nombres = String(datos.nombres || '').trim().replace(/\s+/g, ' ');
-  const apellidoPaterno = String(datos.apellido_paterno || '').trim();
-  const apellidoMaterno = String(datos.apellido_materno || '').trim();
-  const numero = String(datos.numero || '');
+  const nombres = String(cuerpo.first_name || '').trim().replace(/\s+/g, ' ');
+  const apellidoPaterno = String(cuerpo.first_last_name || '').trim();
+  const apellidoMaterno = String(cuerpo.second_last_name || '').trim();
+  const numero = String(cuerpo.document_number || '');
   const apellidos = [apellidoPaterno, apellidoMaterno].filter(Boolean).join(' ').replace(/\s+/g, ' ');
 
   if (numero !== dni || !nombres || !apellidoPaterno || !apellidoMaterno) {
@@ -92,7 +91,7 @@ async function consultarIdentidad(
   }
 
   logSeguro('info', 'CONSULTA_DNI_OK', 'consulta');
-  return { dni, nombres, apellidos, origen: 'apiperu.dev' };
+  return { dni, nombres, apellidos, origen: 'decolecta.com' };
 }
 
 module.exports = consultarIdentidad;

@@ -67,7 +67,7 @@ async function ensayo() {
     const nombre = await almacen.guardar(archivo, 'png');
     const servicios = require('../server/container').crearServicios();
     const app = require('../server/app')({ ...servicios,
-      consultarIdentidad: async dni => ({ dni, nombres: 'ANA MARÍA', apellidos: 'PÉREZ RÍOS', origen: 'apiperu.dev' })
+      consultarIdentidad: async dni => ({ dni, nombres: 'ANA MARÍA', apellidos: 'PÉREZ RÍOS', origen: 'decolecta.com' })
     });
     pool = require('../server/container').pool;
     servidor = app.listen(0, '127.0.0.1');

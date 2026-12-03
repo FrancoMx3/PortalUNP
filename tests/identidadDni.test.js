@@ -22,36 +22,34 @@ function registrador() {
   };
 }
 
-test('consulta la API REST desde el servidor y separa nombres y apellidos', async () => {
+test('consulta RENIEC en Decolecta por GET y convierte su respuesta al formato del registro', async () => {
   const registro = registrador();
   const fetchApi = async (url, opciones) => {
-    assert.equal(url, 'https://api.apiperu.dev/dni');
-    assert.equal(opciones.method, 'POST');
+    assert.equal(url, `https://api.decolecta.com/v1/reniec/dni?numero=${DNI}`);
+    assert.equal(opciones.method, 'GET');
     assert.equal(opciones.redirect, 'error');
     assert.equal(opciones.headers.Accept, 'application/json');
     assert.equal(opciones.headers['Content-Type'], 'application/json');
     assert.equal(opciones.headers.Authorization, `Bearer ${TOKEN}`);
-    assert.deepEqual(JSON.parse(opciones.body), { dni: DNI });
+    assert.equal(opciones.body, undefined);
     assert.ok(opciones.signal);
     return respuesta({
-      success: true,
-      code: 'found',
-      data: {
-        numero: DNI,
-        nombres: 'ANA MARÍA',
-        apellido_paterno: 'DEL RÍO',
-        apellido_materno: 'MUÑOZ'
-      }
+      first_name: 'ANA MARÍA',
+      first_last_name: 'PÉREZ',
+      second_last_name: 'RÍOS',
+      full_name: 'PÉREZ RÍOS ANA MARÍA',
+      document_number: DNI
     });
   };
 
   assert.deepEqual(await consultar(DNI, fetchApi, registro, TOKEN), {
     dni: DNI,
     nombres: 'ANA MARÍA',
-    apellidos: 'DEL RÍO MUÑOZ',
-    origen: 'apiperu.dev'
+    apellidos: 'PÉREZ RÍOS',
+    origen: 'decolecta.com'
   });
   assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_OK');
+  assert.equal(registro.eventos[0].proveedor, 'decolecta.com');
   assert.equal(JSON.stringify(registro.eventos).includes(TOKEN), false);
   assert.equal(JSON.stringify(registro.eventos).includes(DNI), false);
 });
@@ -62,15 +60,10 @@ test('rechaza DNI inválido antes de contactar al proveedor', async () => {
   });
 });
 
-test('permite el ingreso manual cuando el proveedor informa que no hay datos', async () => {
+test('permite ingreso manual cuando Decolecta responde que el DNI no tiene datos', async () => {
   const registro = registrador();
   await assert.rejects(
-    consultar(DNI, async () => respuesta({
-      success: false,
-      code: 'document_not_found',
-      retryable: false,
-      message: 'DNI no encontrado'
-    }, 404), registro, TOKEN),
+    consultar(DNI, async () => new Response(null, { status: 404 }), registro, TOKEN),
     (error) => error.status === 404
       && error.details.permitirIngresoManual === true
       && error.details.codigo === 'NO_ENCONTRADO'
@@ -79,21 +72,10 @@ test('permite el ingreso manual cuando el proveedor informa que no hay datos', a
   assert.equal(JSON.stringify(registro.eventos).includes(DNI), false);
 });
 
-test('no confunde un 404 de ruta o formato con la ausencia del DNI', async () => {
-  await assert.rejects(
-    consultar(DNI, async () => respuesta({ success: false, code: 'route_not_found' }, 404), registrador(), TOKEN),
-    (error) => error.status === 503 && error.details.codigo === 'PROVEEDOR_NO_DISPONIBLE'
-  );
-});
-
-test('deja continuar manualmente ante caídas del proveedor sin guardar datos de identidad', async () => {
+test('permite ingreso manual cuando falla la solicitud o la autorización del proveedor', async () => {
   const registro = registrador();
   await assert.rejects(
-    consultar(DNI, async () => respuesta({
-      success: false,
-      code: 'upstream_unavailable',
-      message: 'Error de conexión'
-    }, 503), registro, TOKEN),
+    consultar(DNI, async () => respuesta({ error: 'Unauthorized' }, 401), registro, TOKEN),
     (error) => error.status === 503
       && error.details.permitirIngresoManual === true
       && error.details.codigo === 'PROVEEDOR_NO_DISPONIBLE'
@@ -112,11 +94,12 @@ test('si falta el token no hace una petición externa y deja disponible el modo 
   assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_NO_CONFIGURADA');
 });
 
-test('no acepta números o nombres incompletos de una respuesta exitosa', async () => {
+test('no acepta un documento distinto ni nombres incompletos en una respuesta exitosa', async () => {
   const fetchApi = async () => respuesta({
-    success: true,
-    code: 'found',
-    data: { numero: '00009999', nombres: 'ANA', apellido_paterno: 'PÉREZ', apellido_materno: 'RÍOS' }
+    first_name: 'ANA',
+    first_last_name: 'PÉREZ',
+    second_last_name: 'RÍOS',
+    document_number: '00009999'
   });
 
   await assert.rejects(

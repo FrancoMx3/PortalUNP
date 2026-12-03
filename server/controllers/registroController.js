@@ -65,7 +65,7 @@ function crearControladorRegistro(registroService, eventos = eventosNulos, consu
         identidad = jwt.verify(req.body?.comprobante, JWT_SECRET, { algorithms: ['HS256'] });
       } catch { /* La consulta debe seguir vigente. */ }
       if (!identidad || identidad.typ !== 'identidad' || identidad.dni !== req.body.dni
-          || !['apiperu.dev', 'manual'].includes(identidad.origen)) {
+          || !['decolecta.com', 'manual'].includes(identidad.origen)) {
         throw new ApplicationError(400, 'Vuelve a consultar el DNI antes de continuar.');
       }
       const resultado = await registroService.registrarBasico({

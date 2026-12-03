@@ -4,8 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [1.2.0] - 2026-12-02
 
-- Consulta automática del DNI con ApiPeruDev desde el servidor y campos manuales de respaldo cuando la API no devuelve datos o no está disponible.
-- Token de ApiPeruDev configurado mediante la variable privada `APIPERUDEV_TOKEN`; no se expone al navegador.
+- Consulta automática del DNI con Decolecta desde el servidor y campos manuales de respaldo cuando la API no devuelve datos o no está disponible.
+- Token de Decolecta configurado mediante la variable privada `DECOLECTA_TOKEN`; no se expone al navegador.
 - Revisión de hasta cuatro entregas documentales, baja administrativa por proceso y revocación de sesión.
 
 - Perfil de consulta para instituciones educativas y migración del esquema de usuarios.

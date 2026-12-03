@@ -27,7 +27,7 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
           codigo: 'NO_ENCONTRADO'
         });
       }
-      return { dni, nombres: 'Ana', apellidos: 'Pérez', origen: 'apiperu.dev' };
+      return { dni, nombres: 'Ana', apellidos: 'Pérez', origen: 'decolecta.com' };
     },
     registroService: {
       validarDniDisponible: async () => {},
@@ -67,7 +67,7 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
   assert.equal($('#rd').closest('.field').find('button, a').length, 0);
   const script = await (await fetch(`${base}/app.js`)).text();
   assert.match(script, /\$\("rd"\)\.oninput = consultarDni;/);
-  assert.doesNotMatch(script, /api\.apiperu\.dev|APIPERUDEV_TOKEN|Authorization/i);
+  assert.doesNotMatch(script, /api\.decolecta\.com|DECOLECTA_TOKEN|Authorization/i);
   for (const ruta of ['/app.js', '/styles.css', '/img/EscudoUNP.png']) {
     const recurso = await fetch(`${base}${ruta}`);
     assert.equal(recurso.status, 200);
