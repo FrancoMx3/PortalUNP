@@ -8,6 +8,8 @@ const { version: VERSION } = require('../package.json');
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 const IS_TEST = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+const PROCESO_CODIGO = process.env.PROCESO_CODIGO || '2027II';
+if (!/^\d{4}I{1,2}$/.test(PROCESO_CODIGO)) throw new Error('PROCESO_CODIGO debe tener el formato 2027I o 2027II.');
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || '';
 
@@ -55,8 +57,8 @@ module.exports = {
   LOG_DIR: path.resolve(ROOT, process.env.LOG_DIR || 'logs'),
   LOG_NIVEL: process.env.LOG_NIVEL || 'info',
   MONTO_INSCRIPCION: 400.0,
-  CONVOCATORIA: 'Admisión 2027-II',
-  PROCESO_CODIGO: '2027II',
+  CONVOCATORIA: `Admisión ${PROCESO_CODIGO.slice(0, 4)}-${PROCESO_CODIGO.slice(4)}`,
+  PROCESO_CODIGO,
   MODALIDAD: 'Examen ordinario',
   SEDE_EXAMEN: 'Ciudad Universitaria UNP · Campus Miraflores, Castilla (Piura)',
   JWT_SECRET,

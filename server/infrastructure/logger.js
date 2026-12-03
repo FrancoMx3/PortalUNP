@@ -88,7 +88,7 @@ function crearLogger({
     error: (mensaje, datos) => escribir('error', mensaje, datos),
     evento(evento) {
       const { accion, actorTipo, actorId, postulanteId, detalle, ip } = evento;
-      const nivelEvento = /FALLIDA|ANULADO|OBSERVADOS/.test(accion) ? 'warn' : 'info';
+      const nivelEvento = /FALLIDA|ANULADO|OBSERVADOS|BAJA_DOCUMENTAL/.test(accion) ? 'warn' : 'info';
       return escribir(nivelEvento, accion, { tipo: 'operacion', actorTipo, actorId, postulanteId, detalle, ip });
     },
     recientes({ limite = 100, nivel: filtro } = {}) {

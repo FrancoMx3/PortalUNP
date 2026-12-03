@@ -1,16 +1,8 @@
 const crypto = require('crypto');
 const { MAX_BYTES, TIPOS_PERMITIDOS, detectarTipo } = require('./documento');
 
-const NOMBRE_PATTERN = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
+const NOMBRE_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M} '\u2019-]*$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function capitalizar(texto) {
-  return texto
-    .trim()
-    .split(/\s+/)
-    .map((palabra) => palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase())
-    .join(' ');
-}
 
 function sinTildes(texto) {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -24,6 +16,7 @@ function generarCorreoInstitucional(nombres, apellidos, dni) {
 
 function normalizarDatosBasicos(body = {}) {
   return {
+    dni: String(body.dni || '').trim(),
     nombres: String(body.nombres || '').trim(),
     apellidos: String(body.apellidos || '').trim(),
     emailPersonal: String(body.emailPersonal || '').trim().toLowerCase()
@@ -32,6 +25,7 @@ function normalizarDatosBasicos(body = {}) {
 
 function validarDatosBasicos(datos) {
   const campos = {};
+  if (!/^\d{8}$/.test(datos.dni)) campos.dni = 'El DNI debe tener ocho dígitos.';
   if (!NOMBRE_PATTERN.test(datos.nombres) || datos.nombres.length < 2 || datos.nombres.length > 80) {
     campos.nombres = 'El nombre solo debe contener letras (mín. 2).';
   }
@@ -106,7 +100,6 @@ function generarReferenciaPago(fecha = new Date(), randomInt = crypto.randomInt)
 }
 
 module.exports = {
-  capitalizar,
   generarCodigoPostulante,
   generarCorreoInstitucional,
   generarReferenciaPago,

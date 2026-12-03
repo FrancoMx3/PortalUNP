@@ -1,8 +1,6 @@
 const { MIME } = require('../models/documento');
 
-const { eventosNulos } = require('../services/eventosService');
-
-function crearControladorPerfil(perfilService, eventos = eventosNulos) {
+function crearControladorPerfil(perfilService) {
   return {
     obtenerPerfil: async (req, res) => {
       const perfil = await perfilService.obtenerPerfil(req.userId);
@@ -11,12 +9,8 @@ function crearControladorPerfil(perfilService, eventos = eventosNulos) {
     },
 
     reenviarDocumentos: async (req, res) => {
-      const resultado = await perfilService.reenviarDocumentos(req.userId, req.files || {});
-      await eventos.registrar({
-        actorTipo: 'POSTULANTE', actorId: req.userId, accion: 'DOCUMENTOS_REENVIADOS',
-        postulanteId: req.userId, detalle: resultado.reemplazados.join(', '), ip: req.ip
-      });
-      res.json(resultado.perfil);
+      const perfil = await perfilService.reenviarDocumentos(req.userId, req.files || {}, req.ip);
+      res.json(perfil);
     },
 
     obtenerFoto: async (req, res) => {

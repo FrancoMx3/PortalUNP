@@ -45,13 +45,13 @@ El responsable de operaciones mantiene una sola instancia de `npm run respaldo:c
 2. Define `RESPALDO_DIR` como ruta absoluta a una carpeta privada, exclusiva para esta base y fuera del repositorio. Para tolerar la pérdida del equipo, utiliza un segundo medio físico disponible y con acceso restringido. Genera una clave de respaldo con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` y configura el valor como `RESPALDO_CLAVE`. Custodia esa clave, `ARCHIVOS_CLAVE` y el secreto de firma en un gestor de contraseñas separado del medio de respaldo. La recuperación necesita las claves vigentes al crear la copia.
 3. Inicia `npm run respaldo:cron`. En una instalación permanente configura el supervisor del equipo para iniciarlo al arrancar, con el directorio del proyecto como carpeta de trabajo. Revisa cada mañana el evento JSON `RESPALDO_OK` y su fecha. Si falta o aparece `RESPALDO_ERROR`, revisa MySQL, espacio y permisos, ejecuta `npm run respaldo:crear` y confirma el nuevo identificador.
 4. Ante un incidente conserva la base de origen y detén las escrituras de la aplicación. Elige la última copia íntegra y ejecuta `npm run respaldo:restaurar -- ID_DE_COPIA portalunp_rec_validacion`. El esquema indicado debe ser nuevo. La herramienta autentica el archivo antes de crear el destino y revierte una importación fallida. Comprueba el número de registros, un pago y la apertura de un documento con su clave. Solo después de validarlo, configura la aplicación con el esquema recuperado y reanuda las escrituras.
-5. Ejecuta `npm run respaldo:verificar` para ensayar en esquemas temporales con datos ficticios. Requiere un usuario de MySQL local autorizado a crear y eliminar esquemas de ensayo. El cron de prueba se dispara cada dos segundos. El ensayo comprueba la caducidad de una copia antigua, la recuperación de 13 tablas, dos postulantes, un pago y un documento descifrado. También comprueba el rechazo de una copia alterada y de un destino ocupado. Los esquemas y archivos de ensayo se eliminan al finalizar.
+5. Ejecuta `npm run respaldo:verificar` para ensayar en esquemas temporales con datos ficticios. Requiere un usuario de MySQL local autorizado a crear y eliminar esquemas de ensayo. El cron de prueba se dispara cada dos segundos. El ensayo comprueba la caducidad de una copia antigua, la recuperación de 14 tablas, dos postulantes, un pago y un documento descifrado. También comprueba el rechazo de una copia alterada y de un destino ocupado. Los esquemas y archivos de ensayo se eliminan al finalizar.
 
 Con una ejecución diaria correcta, la pérdida de datos entre copias puede alcanzar 24 horas. El responsable repite el ensayo después de cambios de esquema o claves. Para probar este procedimiento utiliza la base local con documentos en MySQL. El modo de almacenamiento en disco necesita un respaldo adicional de la carpeta de documentos.
 
 ### Copiar desde RDS y comprobar la recuperación
 
-**Origen.** Ejecuta el script en un equipo con conectividad privada ya disponible hacia RDS, Node.js 22, las dependencias del proyecto y un cliente de volcado. Para el cron de Node instala también las dependencias de desarrollo en ese equipo con `npm ci --include=dev`. Comprueba con `mysqldump --version` o `mariadb-dump --version` qué cliente está instalado. Usa un directorio de copias exclusivo para este origen. La misma instancia de la web puede ser reemplazada en un despliegue; conserva una copia cifrada fuera de ella. Antes de programar lecturas, almacenamiento o transferencias en AWS, verifica su cobertura en la cuenta.
+**Origen.** Ejecuta el script en un equipo con conectividad privada ya disponible hacia RDS, Node.js 22, las dependencias del proyecto y un cliente de volcado. El programador `node-cron` se instala con las dependencias de producción. Comprueba con `mysqldump --version` o `mariadb-dump --version` qué cliente está instalado. Usa un directorio de copias exclusivo para este origen. La misma instancia de la web puede ser reemplazada en un despliegue; conserva una copia cifrada fuera de ella. Antes de programar lecturas, almacenamiento o transferencias en AWS, verifica su cobertura en la cuenta.
 
 Guarda en un archivo privado fuera del repositorio (por ejemplo `$HOME/.portalunp-rds.env`, permiso 600 en Linux) estas variables. Sustituye los valores de ejemplo. La CA debe ser el paquete oficial de RDS, legible y persistente. Usa una cuenta con permisos de lectura del esquema suficientes para el cliente de volcado.
 
@@ -87,6 +87,14 @@ node --env-file="$HOME/.portalunp-local.env" scripts/respaldo.js restaurar ID_DE
 
 Conserva el evento `RESTAURACION_OK`. En el esquema recuperado compara el número de tablas, postulantes y pagos con los del momento de la copia. Abre un documento ficticio con una instancia local de la aplicación apuntada al esquema recuperado y con la `ARCHIVOS_CLAVE` original. Este procedimiento comprueba una copia lógica de RDS en un destino local. Los snapshots administrados de RDS tienen su propio calendario y retención.
 
+## Identidad y revisión de documentos
+
+En Registro, el postulante introduce su DNI de ocho dígitos. El servidor consulta el formulario público de ElDNI por HTTPS y devuelve los nombres y apellidos de solo lectura con un comprobante de 15 minutos. El primer paso guarda la identidad y el correo personal. Ante una interrupción del proveedor, el formulario permite reintentar antes del pago. Un borrador anterior que ya tenga pago puede retomar este paso con la misma cookie de registro.
+
+La primera entrega admite tres reenvíos. Cada reenvío requiere una observación anterior y al menos una imagen válida. El cuarto envío se puede aprobar o dar de baja desde **Postulantes → detalle → Documentos** con el rol Dirección o Verificación. La baja retira la ficha del padrón activo, conserva los pagos y la auditoría e impide el acceso y una nueva inscripción con ese DNI hasta el próximo proceso. Los reenvíos históricos se cuentan a partir de la auditoría.
+
+**Actualización del entorno existente.** Antes de desplegar el ZIP, ejecuta `server/db/bajas_documentales.sql` en la base de la aplicación. El archivo crea la tabla de bajas y admite ejecuciones repetidas. Verifica su existencia con `SHOW TABLES LIKE 'bajas_documentales';`. La instalación inicial mediante `npm run db:init` también crea esta tabla. En Elastic Beanstalk carga el ZIP en el entorno existente y comprueba Registro, el detalle de Documentos y la salud pública. La compilación mantiene la numeración 1.2.0 y se identifica mediante el commit en la etiqueta de despliegue.
+
 ## Consulta institucional y reportes
 
 El perfil `INSTITUCION` abre directamente **Reportes**. Puede consultar totales por área, escuela y estado. El detalle personal, las operaciones de escritura, la recaudación y el CSV requieren otros permisos. Sobre una instalación 1.1.0, ejecuta `npm run db:init` para ampliar el campo de roles y conservar los usuarios. Para habilitar una cuenta de consulta usa `npm run usuario:crear -- --email consulta@unp.edu.pe --rol INSTITUCION --nombres Consulta --apellidos Institucional`.
@@ -108,6 +116,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 
 | Variable | Uso |
 | --- | --- |
+| `PROCESO_CODIGO` | Convocatoria activa (`2027II` por defecto). Cambiar al abrir el siguiente proceso. |
 | `NODE_ENV` | `production` en AWS |
 | `JWT_SECRET` | Firma de sesiones y tickets (mínimo 32 caracteres) |
 | `ARCHIVOS_CLAVE` | Clave AES-256 de las imágenes (64 caracteres hexadecimales; obligatoria en producción) |

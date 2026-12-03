@@ -59,13 +59,16 @@ async function ensayo() {
     const email = 'institucion@unp.edu.pe';
     await conn.execute("INSERT INTO usuarios(nombres,apellidos,email,password_hash,rol,cargo) VALUES('Consulta','Prueba',?,?,'INSTITUCION','Consulta')",
       [email, await bcrypt.hash(password, 10)]);
-    await conn.query("INSERT INTO postulantes(nombres,apellidos,email_personal,escuela_id,registro_completo,creado_en) VALUES " +
-      "('Caso','Uno','uno@example.invalid',101,1,'2026-02-01 23:59:59'),('Caso','Dos','dos@example.invalid',102,1,'2026-02-02 00:00:00')");
+    await conn.query("INSERT INTO postulantes(nombres,apellidos,email_personal,email,escuela_id,registro_completo,creado_en) VALUES " +
+      "('Caso','Uno','uno@example.invalid','uno@alumnos.unp.edu.pe',101,1,'2026-02-01 23:59:59'),('Caso','Dos','dos@example.invalid','dos@alumnos.unp.edu.pe',102,1,'2026-02-02 00:00:00')");
     await conn.query("INSERT INTO pagos(postulante_id,referencia,monto,estado) VALUES(1,'ENSAYO1',400,'Validado')");
     const archivo = Buffer.from('Documento ficticio para el ensayo de recuperación.');
     const almacen = crearAlmacen('', ARCHIVOS_CLAVE, { modo: 'bd', pool: conn });
     const nombre = await almacen.guardar(archivo, 'png');
-    const app = require('../server/app')();
+    const servicios = require('../server/container').crearServicios();
+    const app = require('../server/app')({ ...servicios,
+      consultarIdentidad: async dni => ({ dni, nombres: 'ANA MARÍA', apellidos: 'PÉREZ RÍOS' })
+    });
     pool = require('../server/container').pool;
     servidor = app.listen(0, '127.0.0.1');
     await once(servidor, 'listening');
@@ -97,7 +100,7 @@ async function ensayo() {
     assert.ok(!(await fs.readdir(base)).includes(antiguo));
     const resultado = await restaurar(respaldo, destino);
     recuperado = true;
-    assert.equal(resultado.tablas, 13);
+    assert.equal(resultado.tablas, 14);
     await assert.rejects(restaurar(respaldo, destino), { code: 'ER_DB_CREATE_EXISTS' });
     await conn.query('USE ??', [destino]);
     const [[{ n }]] = await conn.query('SELECT COUNT(*) AS n FROM postulantes');
@@ -112,7 +115,9 @@ async function ensayo() {
     await assert.rejects(restaurar(respaldo, destino + '_alterado'), /authenticat/i);
     const [esquemas] = await conn.execute('SELECT schema_name FROM information_schema.schemata WHERE schema_name = ?', [destino + '_alterado']);
     assert.equal(esquemas.length, 0);
-    console.log('PASS | Cron automático, retención, 13 tablas, 2 postulantes, pago de S/ 400 y documento descifrado idéntico.');
+    console.log('PASS | Cron automático, retención, 14 tablas, 2 postulantes, pago de S/ 400 y documento descifrado idéntico.');
+    await conn.query('USE ??', [origen]);
+    await require('./verificar-documentos')(url.replace(/\/admin$/, ''), conn, cookie, password);
     console.log('PASS | Restauración sin sobrescritura y rechazo de un respaldo alterado antes de crear el esquema.');
   } finally {
     if (servidor) await new Promise((resolve) => servidor.close(resolve));

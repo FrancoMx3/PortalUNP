@@ -1,6 +1,6 @@
+const { MENSAJE_BLOQUEO } = require('../models/bajaDocumental');
 const ApplicationError = require('../models/applicationError');
 const {
-  capitalizar,
   generarCorreoInstitucional,
   generarReferenciaPago,
   normalizarDatosBasicos,
@@ -29,6 +29,11 @@ function crearServicioRegistro({
   fechaActual = () => new Date(),
   randomInt
 }) {
+  async function validarDniDisponible(dni) {
+    if (typeof dni !== 'string' || !/^\d{8}$/.test(dni)) throw new ApplicationError(400, 'El DNI debe tener ocho dígitos.');
+    if (await postulanteDAO.estaBloqueado(dni)) throw new ApplicationError(403, MENSAJE_BLOQUEO);
+  }
+
   async function registrarBasico(body, idRegistro) {
     const datos = normalizarDatosBasicos(body);
     const campos = validarDatosBasicos(datos);
@@ -36,25 +41,25 @@ function crearServicioRegistro({
       throw new ApplicationError(400, primerCampo(campos), { campos });
     }
 
-    const nombres = capitalizar(datos.nombres);
-    const apellidos = capitalizar(datos.apellidos);
+    await validarDniDisponible(datos.dni);
+    const nombres = datos.nombres;
+    const apellidos = datos.apellidos;
     let previo;
     let id;
 
     try {
       previo = await postulanteDAO.buscarPorCorreoPersonal(datos.emailPersonal);
       if (!previo) {
-        id = await postulanteDAO.crearBorrador(nombres, apellidos, datos.emailPersonal);
+        id = await postulanteDAO.crearBorrador(nombres, apellidos, datos.emailPersonal, datos.dni);
       } else if (previo.registro_completo) {
         throw new ApplicationError(409, MENSAJE_CORREO_NO_DISPONIBLE);
       } else {
         const esPropietario = Number(idRegistro) === Number(previo.id);
-        const pagoExistente = !esPropietario && await pagoDAO.buscarPagoValidado(previo.id);
-        if (pagoExistente) {
+        if (!esPropietario || (previo.dni && previo.dni !== datos.dni)) {
           throw new ApplicationError(409, MENSAJE_CORREO_NO_DISPONIBLE);
         }
         id = previo.id;
-        await postulanteDAO.actualizarBorrador(id, nombres, apellidos);
+        await postulanteDAO.actualizarBorrador(id, nombres, apellidos, datos.dni);
       }
     } catch (error) {
       if (error.code === 'ER_DUP_ENTRY') {
@@ -102,7 +107,8 @@ function crearServicioRegistro({
       throw new ApplicationError(403, 'Primero debes completar el pago de inscripción.');
     }
 
-    const { datos, campos, imagenes } = normalizarDatosCompletos(body, files);
+    if (!borrador.dni) throw new ApplicationError(428, 'Retoma el paso 1 para consultar tu DNI. Tu pago se conserva.');
+    const { datos, campos, imagenes } = normalizarDatosCompletos({ ...body, dni: borrador.dni }, files);
     if (primerCampo(campos)) {
       throw new ApplicationError(400, primerCampo(campos), { campos });
     }
@@ -113,7 +119,9 @@ function crearServicioRegistro({
       });
     }
 
-    if (await postulanteDAO.buscarPorDNI(datos.dni)) {
+    await validarDniDisponible(datos.dni);
+    const titular = await postulanteDAO.buscarPorDNI(datos.dni);
+    if (titular && Number(titular.id) !== Number(id)) {
       throw new ApplicationError(409, MENSAJE_DATOS_NO_DISPONIBLES);
     }
 
@@ -157,7 +165,7 @@ function crearServicioRegistro({
     return { id, perfil: await perfilService.obtenerPerfil(id) };
   }
 
-  return { registrarBasico, registrarPago, completarRegistro };
+  return { validarDniDisponible, registrarBasico, registrarPago, completarRegistro };
 }
 
 module.exports = { crearServicioRegistro, MENSAJE_CORREO_NO_DISPONIBLE, MENSAJE_DATOS_NO_DISPONIBLES };

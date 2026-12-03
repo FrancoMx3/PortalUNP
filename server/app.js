@@ -34,8 +34,8 @@ function crearApp(servicios) {
   app.use(cookieParser());
   if (d.saludService) app.use('/api', crearRutasSalud(d.saludService));
   app.use('/api', crearRutasAutenticacion(crearControladorAutenticacion(d.authService, d.sesionService, eventos)));
-  app.use('/api', crearRutasRegistro(crearControladorRegistro(d.registroService, eventos), auth));
-  app.use('/api', crearRutasPerfil(crearControladorPerfil(d.perfilService, eventos), auth));
+  app.use('/api', crearRutasRegistro(crearControladorRegistro(d.registroService, eventos, d.consultarIdentidad), auth));
+  app.use('/api', crearRutasPerfil(crearControladorPerfil(d.perfilService), auth));
   if (d.catalogoService) app.use('/api', crearRutasCatalogo(crearControladorCatalogo(d.catalogoService)));
   if (d.ticketService) app.use('/api', crearRutasVerificacion(crearControladorVerificacion(d.ticketService)));
   if (d.adminService) {

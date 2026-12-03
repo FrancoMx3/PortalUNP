@@ -231,15 +231,29 @@
       } else if (!puede("ver_documentos")) {
         bloqueDocs.push(el("p", { class: "adm-vacio", texto: "Tu rol no permite ver las imágenes del DNI." }));
       }
-      if (puede("verificar_documentos") && p.estadoDocumentos !== "Aprobado") {
-        var nota = el("textarea", { placeholder: "Observación para el postulante (obligatoria si observas)", maxlength: "300" });
-        bloqueDocs.push(el("div", { class: "adm-form" }, [
-          nota,
-          el("div", { class: "adm-botones" }, [
-            el("button", { type: "button", class: "b-ok", texto: "Aprobar documentos", onclick: function () { verificar(p.id, "Aprobado", nota.value); } }),
-            el("button", { type: "button", class: "b-obs", texto: "Observar", onclick: function () { verificar(p.id, "Observado", nota.value); } })
-          ])
-        ]));
+      bloqueDocs.push(el("p", { texto: "Reenvíos utilizados: " + Math.min(p.reenvios, 3) + " de 3." }));
+      if (puede("verificar_documentos") && p.estadoDocumentos !== "Aprobado" &&
+          (p.estadoDocumentos === "Pendiente" || p.reenvios >= 3)) {
+        var acciones = el("div", { class: "adm-botones" });
+        acciones.appendChild(el("button", { type: "button", class: "b-ok", texto: "Aprobar documentos",
+          onclick: function () { verificar(p.id, "Aprobado", ""); } }));
+        if (p.reenvios >= 3) {
+          acciones.appendChild(el("button", { type: "button", class: "b-obs", texto: "Dar de baja del proceso",
+            onclick: function () {
+              if (!window.confirm("¿Dar de baja a " + p.nombres + " " + p.apellidos + "? Solo podrá registrarse en el próximo proceso.")) return;
+              enviar("/api/admin/postulantes/" + p.id, "DELETE").then(function () {
+                $("cerrarDetalle").onclick();
+                cargarPostulantes();
+                toast("Postulación dada de baja.");
+              }).catch(manejarError);
+            } }));
+        } else {
+          var nota = el("textarea", { placeholder: "Describe la corrección necesaria", maxlength: "300" });
+          bloqueDocs.push(nota);
+          acciones.appendChild(el("button", { type: "button", class: "b-obs", texto: "Observar",
+            onclick: function () { verificar(p.id, "Observado", nota.value); } }));
+        }
+        bloqueDocs.push(acciones);
       }
       cuerpo.appendChild(seccion("Documentos", bloqueDocs));
 

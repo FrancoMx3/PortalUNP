@@ -1,5 +1,7 @@
 const ejecutarTransaccion = require('../db/transaccion');
 
+const { MAX_REENVIOS, CONTAR_REENVIOS } = require('../models/bajaDocumental');
+
 const ESTADOS_DOCUMENTOS = ['Pendiente', 'Aprobado', 'Observado'];
 
 // El período corresponde al alta del postulante. La fecha final incluye el día completo.
@@ -20,7 +22,7 @@ function periodo({ desde, hasta } = {}) {
 function crearAdminDAO(pool) {
   return {
     async listarPostulantes({ texto = '', estado = '', area = '', pagina = 1, porPagina = 20 } = {}) {
-      const condiciones = ['p.registro_completo = 1'];
+      const condiciones = ['p.registro_completo = 1 AND p.email IS NOT NULL'];
       const valores = [];
       if (texto) {
         condiciones.push('(p.dni LIKE ? OR p.email LIKE ? OR CONCAT(p.nombres, \' \', p.apellidos) LIKE ?)');
@@ -68,7 +70,7 @@ function crearAdminDAO(pool) {
       const [filas] = await pool.execute(
         `SELECT p.id, p.nombres, p.apellidos, p.dni, p.telefono, p.email,
                 p.email_personal AS emailPersonal, p.convocatoria, p.modalidad, p.registro_completo AS registroCompleto,
-                p.estado_documentos AS estadoDocumentos, p.observacion_documentos AS observacionDocumentos,
+                ${CONTAR_REENVIOS} AS reenvios, p.estado_documentos AS estadoDocumentos, p.observacion_documentos AS observacionDocumentos,
                 p.foto_archivo AS foto, p.dni_frente_archivo AS dniFrente, p.dni_reverso_archivo AS dniReverso,
                 DATE_FORMAT(p.creado_en, '%Y-%m-%d %H:%i') AS creadoEn,
                 DATE_FORMAT(p.completado_en, '%Y-%m-%d %H:%i') AS completadoEn,
@@ -77,7 +79,7 @@ function crearAdminDAO(pool) {
            LEFT JOIN escuelas e ON e.id = p.escuela_id
            LEFT JOIN areas a ON a.id = e.area_id
            LEFT JOIN turnos t ON t.id = a.turno_id
-          WHERE p.id = ?`,
+          WHERE p.id = ? AND p.email IS NOT NULL`,
         [id]
       );
       return filas[0] || null;
@@ -108,10 +110,11 @@ function crearAdminDAO(pool) {
     async registrarVerificacion(postulanteId, usuarioId, resultado, observacion) {
       return ejecutarTransaccion(pool, async (conexion) => {
         const [actualizado] = await conexion.execute(
-          `UPDATE postulantes
+          `UPDATE postulantes p
               SET estado_documentos = ?, observacion_documentos = ?
-            WHERE id = ? AND registro_completo = 1 AND estado_documentos <> 'Aprobado'`,
-          [resultado, resultado === 'Observado' ? observacion : null, postulanteId]
+            WHERE id = ? AND registro_completo = 1 AND email IS NOT NULL AND (estado_documentos = 'Pendiente' OR (estado_documentos = 'Observado' AND ${CONTAR_REENVIOS} >= ?))
+              AND (? = 'Aprobado' OR ${CONTAR_REENVIOS} < ?)`,
+          [resultado, resultado === 'Observado' ? observacion : null, postulanteId, MAX_REENVIOS, resultado, MAX_REENVIOS]
         );
         if (actualizado.affectedRows !== 1) return false;
         await conexion.execute(
@@ -129,10 +132,31 @@ function crearAdminDAO(pool) {
       });
     },
 
+    async darDeBaja(id, usuarioId) {
+      return ejecutarTransaccion(pool, async (conexion) => {
+        const [filas] = await conexion.execute(
+          `SELECT p.dni, p.email, p.convocatoria, ${CONTAR_REENVIOS} AS reenvios FROM postulantes p
+            WHERE p.id = ? AND p.email IS NOT NULL AND p.registro_completo = 1
+              AND p.estado_documentos IN ('Pendiente', 'Observado') FOR UPDATE`, [id]
+        );
+        const ficha = filas[0];
+        if (!ficha || ficha.reenvios < MAX_REENVIOS) return false;
+        await conexion.execute(
+          'INSERT INTO bajas_documentales (postulante_id, proceso, dni, email, usuario_id) VALUES (?, ?, ?, ?, ?)',
+          [id, ficha.convocatoria, ficha.dni, ficha.email, usuarioId]
+        );
+        await conexion.execute(
+          `UPDATE postulantes SET dni = NULL, email = NULL, email_personal = CONCAT('baja:', id),
+            sesion_version = sesion_version + 1 WHERE id = ?`, [id]
+        );
+        return true;
+      });
+    },
+
     async restablecerContrasena(postulanteId, passwordHash) {
       const [resultado] = await pool.execute(
         `UPDATE postulantes SET password_hash = ?, sesion_version = sesion_version + 1
-          WHERE id = ? AND registro_completo = 1`,
+          WHERE id = ? AND registro_completo = 1 AND email IS NOT NULL`,
         [passwordHash, postulanteId]
       );
       return resultado.affectedRows === 1;
@@ -142,12 +166,12 @@ function crearAdminDAO(pool) {
       const { sql, valores } = periodo(rango);
       const [[fila]] = await pool.query(
         `SELECT
-           COUNT(CASE WHEN p.registro_completo = 1 THEN 1 END) AS registrados,
+           COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL THEN 1 END) AS registrados,
            COUNT(CASE WHEN p.registro_completo = 0 THEN 1 END) AS borradores,
            COUNT(pg.id) AS pagos, COALESCE(SUM(pg.monto), 0) AS recaudado,
-           COUNT(CASE WHEN p.registro_completo = 1 AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
-           COUNT(CASE WHEN p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
-           COUNT(CASE WHEN p.estado_documentos = 'Observado' THEN 1 END) AS observados
+           COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
+           COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
+           COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Observado' THEN 1 END) AS observados
          FROM postulantes p LEFT JOIN pagos pg ON pg.postulante_id = p.id AND pg.estado = 'Validado'
          WHERE 1=1${sql}`, valores
       );
@@ -160,7 +184,7 @@ function crearAdminDAO(pool) {
         `SELECT a.codigo, a.nombre, t.nombre AS turno,
                 SUM(e.vacantes) AS vacantes,
                 (SELECT COUNT(*) FROM postulantes p JOIN escuelas e2 ON e2.id = p.escuela_id
-                  WHERE e2.area_id = a.id AND p.registro_completo = 1${sql}) AS postulantes
+                  WHERE e2.area_id = a.id AND p.registro_completo = 1 AND p.email IS NOT NULL${sql}) AS postulantes
            FROM areas a
            JOIN turnos t ON t.id = a.turno_id
            JOIN escuelas e ON e.area_id = a.id
@@ -176,7 +200,7 @@ function crearAdminDAO(pool) {
         `SELECT e.nombre, a.codigo AS area, e.vacantes, COUNT(p.id) AS postulantes
            FROM escuelas e
            JOIN areas a ON a.id = e.area_id
-           LEFT JOIN postulantes p ON p.escuela_id = e.id AND p.registro_completo = 1${sql}
+           LEFT JOIN postulantes p ON p.escuela_id = e.id AND p.registro_completo = 1 AND p.email IS NOT NULL${sql}
           GROUP BY e.id, e.nombre, a.codigo, e.vacantes
           ORDER BY postulantes DESC, e.nombre
           LIMIT 40`, valores
@@ -194,7 +218,7 @@ function crearAdminDAO(pool) {
            LEFT JOIN escuelas e ON e.id = p.escuela_id
            LEFT JOIN areas a ON a.id = e.area_id
            LEFT JOIN pagos pg ON pg.postulante_id = p.id
-          WHERE p.registro_completo = 1${sql}
+          WHERE p.registro_completo = 1 AND p.email IS NOT NULL${sql}
           ORDER BY p.apellidos, p.nombres`, valores
       );
       return filas;

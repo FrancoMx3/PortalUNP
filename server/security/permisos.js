@@ -3,7 +3,7 @@ const PERMISOS = {
   ver_postulantes: 'Ver la lista y el detalle de postulantes',
   ver_datos_sensibles: 'Ver el DNI completo y el teléfono',
   ver_documentos: 'Ver la foto y las imágenes del DNI',
-  verificar_documentos: 'Aprobar u observar documentos',
+  verificar_documentos: 'Revisar documentos y dar de baja tras el último reenvío',
   emitir_ticket: 'Emitir tickets pendientes',
   anular_ticket: 'Anular un ticket emitido',
   ver_pagos: 'Ver referencia y monto de los pagos',

@@ -123,6 +123,7 @@ function crearServicioAdministracion({
           facultad: p.facultad,
           area: p.areaCodigo ? `${p.areaCodigo} · ${p.area}` : null,
           turno: p.turno,
+          reenvios: Number(p.reenvios) || 0,
           estadoDocumentos: p.estadoDocumentos,
           observacionDocumentos: p.observacionDocumentos,
           creadoEn: p.creadoEn,
@@ -159,7 +160,7 @@ function crearServicioAdministracion({
       const p = await postulanteExistente(id);
       const registrado = await adminDAO.registrarVerificacion(p.id, usuario.id, resultado, nota);
       if (!registrado) {
-        throw new ApplicationError(409, 'Los documentos de este postulante ya fueron aprobados.');
+        throw new ApplicationError(409, 'Esta revisión ya se resolvió o el expediente alcanzó el límite de reenvíos. Actualiza el detalle.');
       }
       let ticket = null;
       let avisoTicket = null;
@@ -172,6 +173,13 @@ function crearServicioAdministracion({
         }
       }
       return { resultado, ticket, avisoTicket };
+    },
+
+    async darDeBaja(usuario, id) {
+      exigir(usuario, 'verificar_documentos');
+      if (!(await adminDAO.darDeBaja(Number(id), usuario.id))) {
+        throw new ApplicationError(409, 'La baja requiere tres reenvíos y un expediente sin aprobar.');
+      }
     },
 
     async emitirTicket(usuario, id) {

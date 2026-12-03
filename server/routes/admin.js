@@ -10,6 +10,7 @@ function crearRutasAdministracion(controlador, { requirePersonal, requirePermiso
   router.use('/admin', requirePersonal);
   router.get('/admin/me', asyncHandler(controlador.perfil));
   router.get('/admin/postulantes', requirePermiso('ver_postulantes'), asyncHandler(controlador.listarPostulantes));
+  router.delete(`/admin${id}`, requirePermiso('verificar_documentos'), asyncHandler(controlador.darDeBaja));
   router.get(`/admin${id}`, requirePermiso('ver_postulantes'), asyncHandler(controlador.detallePostulante));
   router.get(`/admin${id}/documentos/:tipo`, requirePermiso('ver_documentos'), asyncHandler(controlador.obtenerDocumento));
   router.post(`/admin${id}/verificacion`, requirePermiso('verificar_documentos'), asyncHandler(controlador.verificarDocumentos));

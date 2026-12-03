@@ -72,6 +72,7 @@ function adaptar(d) {
         tel: telFmt(p.telefono),
         id: p.id,
         codigo: p.codigo,
+        reenvios: Number(p.reenvios) || 0,
         estadoDocumentos: p.estadoDocumentos || "Pendiente",
         observacionDocumentos: p.observacionDocumentos || "",
         conv: p.convocatoria,
@@ -99,16 +100,6 @@ function esc(t) {
             "'": "&#39;"
         }[c];
     });
-}
-
-function cap(t) {
-    return t
-        .trim()
-        .split(/\s+/)
-        .map(function (w) {
-            return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-        })
-        .join(" ");
 }
 
 function toast(t) {
@@ -211,7 +202,7 @@ $("lf").addEventListener("submit", function (e) {
             enter(adaptar(d));
         })
         .catch(function (err) {
-            if (err.status === 401) fld($("pww"), $("pwe"), err.message);
+            if (err.status === 401 || err.status === 403) fld($("pww"), $("pwe"), err.message);
             else toast(err.message);
         })
         .then(function () {
@@ -469,7 +460,6 @@ api("/api/me")
     })
     .catch(function () { });
 
-var RL = /^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/;
 
 function gen() {
     var n = sinTildes((regData.nombres || $("rn").value).toLowerCase().trim()),
@@ -504,17 +494,6 @@ function vD() {
         "rde",
         v.length === 8,
         "El DNI debe tener exactamente 8 dígitos."
-    );
-}
-
-function vN(i, m, t) {
-    var v = $(i).value.trim();
-
-    return chk(
-        $(i),
-        m,
-        RL.test(v) && v.length >= 2 && v.length <= 80,
-        t + " debe contener entre 2 y 80 letras."
     );
 }
 
@@ -572,13 +551,32 @@ function vImagen(i, m, etiqueta) {
     return !error;
 }
 
-$("rn").oninput = function () {
-    if ($("rn").value) vN("rn", "rne", "El nombre");
-};
-
-$("ra").oninput = function () {
-    if ($("ra").value) vN("ra", "rae", "El apellido");
-};
+var consultaActual = 0;
+function consultarDni() {
+    var turno = ++consultaActual;
+    regData = {};
+    $("rn").value = $("ra").value = "";
+    $("reintentarDni").classList.add("hidden");
+    if (!vD()) return;
+    var dni = $("rd").value;
+    $("rde").textContent = "Consultando ElDNI…";
+    api("/api/registro/dni", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dni: dni })
+    }).then(function (datos) {
+        if (turno !== consultaActual || $("rd").value !== dni) return;
+        regData = datos;
+        $("rn").value = datos.nombres;
+        $("ra").value = datos.apellidos;
+        $("rde").textContent = "Identidad encontrada.";
+        gen();
+    }).catch(function (error) {
+        if (turno !== consultaActual) return;
+        $("rde").textContent = error.message;
+        $("reintentarDni").classList.remove("hidden");
+    });
+}
+$("rd").oninput = consultarDni;
+$("reintentarDni").onclick = consultarDni;
 
 $("rem").oninput = function () {
     if ($("rem").value) vEmail();
@@ -587,28 +585,25 @@ $("rem").oninput = function () {
 $("rf1").addEventListener("submit", function (e) {
     e.preventDefault();
 
-    var a = vN("rn", "rne", "El nombre"),
-        b = vN("ra", "rae", "El apellido"),
-        c = vEmail();
-
-    if (!(a && b && c)) return;
+    if (!vEmail()) return;
+    if (!regData.comprobante || regData.dni !== $("rd").value) {
+        $("rde").textContent = "Consulta un DNI válido antes de continuar.";
+        return;
+    }
 
     var btn = $("rf1").querySelector("button[type=submit]");
-    btn.disabled = true;
+    btn.disabled = $("rd").disabled = $("rem").disabled = true;
 
     api("/api/registro/basico", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-            nombres: $("rn").value,
-            apellidos: $("ra").value,
+            dni: regData.dni,
+            comprobante: regData.comprobante,
             emailPersonal: $("rem").value.trim().toLowerCase()
         })
     })
         .then(function (d) {
-            regData.nombres = cap($("rn").value);
-            regData.apellidos = cap($("ra").value);
-
             if (d.pagado) {
                 toast("Ya registramos tu pago. Completa tu verificación.");
                 wizardStep(3);
@@ -619,12 +614,14 @@ $("rf1").addEventListener("submit", function (e) {
         .catch(function (err) {
             toast(err.message);
 
+            if (err.status === 400) $("reintentarDni").classList.remove("hidden");
+            if (err.status === 403) $("rde").textContent = err.message;
             if (err.status === 409) {
                 lt(1);
             }
         })
         .then(function () {
-            btn.disabled = false;
+            btn.disabled = $("rd").disabled = $("rem").disabled = false;
         });
 });
 
@@ -705,10 +702,6 @@ function runPaymentProgress() {
     nextStage();
 }
 
-$("rd").oninput = function () {
-    if ($("rd").value) vD();
-    gen();
-};
 
 $("rt").oninput = vT;
 
@@ -727,22 +720,20 @@ $("rp").oninput = function () {
 $("rf3").addEventListener("submit", function (e) {
     e.preventDefault();
 
-    var a = vD(),
-        es = vEscuela(),
+    var es = vEscuela(),
         t = vT(),
         d = vP(),
         f = vImagen("rph", "rphe", "La foto"),
         df = vImagen("rdni_front", "rdni_fronte", "La foto frontal del DNI"),
         db = vImagen("rdni_back", "rdni_backe", "La foto del reverso del DNI");
 
-    if (!(a && es && t && d && f && df && db)) return;
+    if (!(es && t && d && f && df && db)) return;
 
     gen();
 
     var em = $("ge").textContent;
 
     var fd = new FormData();
-    fd.append("dni", $("rd").value);
     fd.append("telefono", $("rt").value);
     fd.append("password", $("rp").value);
     fd.append("escuela", $("res").value);
@@ -764,8 +755,10 @@ $("rf3").addEventListener("submit", function (e) {
                 $(i).classList.remove("ok", "err");
             });
 
-            gen();
             regData = {};
+            $("rde").textContent = "";
+            ++consultaActual;
+            gen();
             reiniciarPago();
 
             enter(s);
@@ -784,7 +777,7 @@ $("rf3").addEventListener("submit", function (e) {
                 lt(1);
             } else if (err.status === 403) {
                 wizardStep(2);
-            } else if (err.status === 401) {
+            } else if (err.status === 401 || err.status === 428) {
                 wizardStep(1);
             }
         })
@@ -882,7 +875,11 @@ function renderDocumentos(s) {
     $("docsEstado").className = "chip c-" + estado;
     $("docsTexto").textContent = TEXTO_DOCUMENTOS[estado] +
         (estado === "Observado" && s.observacionDocumentos ? " Observación: " + s.observacionDocumentos : "");
-    $("docsForm").classList.toggle("hidden", estado !== "Observado");
+    if (estado !== "Aprobado") {
+        $("docsTexto").textContent += " Reenvíos utilizados: " + Math.min(s.reenvios, 3) + " de 3.";
+        if (s.reenvios >= 3) $("docsTexto").textContent = "Último envío recibido. Admisión resolverá tu expediente.";
+    }
+    $("docsForm").classList.toggle("hidden", estado !== "Observado" || s.reenvios >= 3);
 }
 
 $("docsForm").addEventListener("submit", function (e) {

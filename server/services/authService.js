@@ -1,5 +1,7 @@
 const ApplicationError = require('../models/applicationError');
 
+const { MENSAJE_BLOQUEO } = require('../models/bajaDocumental');
+
 function crearServicioAutenticacion({ postulanteDAO, perfilService, hasher, hashFalso }) {
   return {
     async iniciarSesion(emailRecibido, passwordRecibida) {
@@ -11,6 +13,7 @@ function crearServicioAutenticacion({ postulanteDAO, perfilService, hasher, hash
       if (!postulante || !valido) {
         throw new ApplicationError(401, 'Correo o contraseña incorrectos.');
       }
+      if (postulante.bloqueado) throw new ApplicationError(403, MENSAJE_BLOQUEO);
       return {
         id: postulante.id,
         version: Number(postulante.sesion_version) || 0,

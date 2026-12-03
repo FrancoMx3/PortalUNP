@@ -9,7 +9,8 @@ function crearServicio(overrides = {}) {
   const llamadas = { completar: 0, actualizarBorrador: 0 };
   const dependencias = {
     postulanteDAO: {
-      buscarDatosRegistro: async () => ({ id: 7, nombres: 'Ana', apellidos: 'Pérez', registro_completo: 0 }),
+      estaBloqueado: async () => false,
+      buscarDatosRegistro: async () => ({ id: 7, dni: '12345678', nombres: 'Ana', apellidos: 'Pérez', registro_completo: 0 }),
       buscarPorCorreoPersonal: async () => null,
       actualizarBorrador: async () => { llamadas.actualizarBorrador += 1; },
       completarRegistro: async () => { llamadas.completar += 1; return true; },
@@ -55,7 +56,7 @@ test('no permite retomar un borrador pagado desde otra cookie de registro', asyn
   });
 
   await assert.rejects(
-    servicio.registrarBasico({ nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' }, null),
+    servicio.registrarBasico({ dni: '00001234', nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' }, null),
     (error) => error.status === 409 && error.message === MENSAJE_CORREO_NO_DISPONIBLE
   );
   assert.equal(llamadas.actualizarBorrador, 0);
@@ -78,7 +79,7 @@ test('el dueño de un borrador pagado puede retomarlo y continúa al paso de ver
   });
 
   const resultado = await servicio.registrarBasico(
-    { nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' },
+    { dni: '00001234', nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' },
     7
   );
 
@@ -163,7 +164,7 @@ test('responde igual si el correo ya tiene cuenta o tiene un pago ajeno (sin enu
     postulanteDAO: { ...base.dependencias.postulanteDAO, buscarPorCorreoPersonal: async () => ({ id: 3, registro_completo: 0 }) },
     pagoDAO: { ...base.dependencias.pagoDAO, buscarPagoValidado: async () => ({ referencia: 'TXN-9' }) }
   });
-  const datos = { nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' };
+  const datos = { dni: '00001234', nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' };
   const mensajes = [];
   for (const { servicio } of [conCuenta, conPago]) {
     await servicio.registrarBasico(datos, null).catch((error) => mensajes.push([error.status, error.message]));

@@ -18,7 +18,9 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
         return { id: 5, version: versiones[5], perfil: { postulante: { id: 5 }, etapas: [], pago: null } };
       }
     },
+    consultarIdentidad: async (dni) => ({ dni, nombres: 'Ana', apellidos: 'Pérez' }),
     registroService: {
+      validarDniDisponible: async () => {},
       registrarBasico: async (body, idRegistro) => {
         llamadas.basico = { body, idRegistro };
         return { id: 9, status: 201, pagado: false };
@@ -53,11 +55,20 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
     assert.equal(recurso.status, 200);
   }
 
+  const consulta = await fetch(`${base}/api/registro/dni`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dni: '00001234' })
+  });
+  const { comprobante } = await consulta.json();
+  const sinConsulta = await fetch(`${base}/api/registro/basico`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dni: '00004321', comprobante })
+  });
+  assert.equal(sinConsulta.status, 400);
   const basico = await fetch(`${base}/api/registro/basico`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nombres: 'Ana', apellidos: 'Pérez', emailPersonal: 'ana@example.com' })
+    body: JSON.stringify({ dni: '00001234', comprobante, nombres: 'Ignorado', emailPersonal: 'ana@example.com' })
   });
+  assert.equal(llamadas.basico.body.nombres, 'Ana');
   assert.equal(basico.status, 201);
   assert.deepEqual(await basico.json(), { pagado: false });
   assert.equal(llamadas.basico.idRegistro, null);

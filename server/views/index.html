@@ -64,17 +64,20 @@
                 <circle cx="12" cy="12" r="10" />
                 <path d="M12 16v-4M12 8h.01" />
               </svg>
-              <span>Los datos ingresados deben coincidir exactamente con tu DNI.</span>
+              <span>Al completar los ocho dígitos, consultaremos tu DNI en ElDNI para recuperar tus nombres y apellidos.</span>
+            </div>
+            <div class="field"><label for="rd">DNI (8 dígitos)</label>
+              <input class="plain" id="rd" maxlength="8" inputmode="numeric" placeholder="Número de DNI" aria-describedby="rde">
+              <div class="msg" id="rde" aria-live="polite"></div>
+              <button type="button" id="reintentarDni" class="hidden">Volver a consultar</button>
             </div>
             <div class="two">
-              <div class="field"><label>Nombres</label><input class="plain" id="rn" maxlength="80" placeholder="Según tu DNI">
-                <div class="msg" id="rne"></div>
+              <div class="field"><label for="rn">Nombres</label><input class="plain" id="rn" readonly placeholder="Según tu DNI">
               </div>
-              <div class="field"><label>Apellidos</label><input class="plain" id="ra" maxlength="80" placeholder="Según tu DNI">
-                <div class="msg" id="rae"></div>
+              <div class="field"><label for="ra">Apellidos</label><input class="plain" id="ra" readonly placeholder="Según tu DNI">
               </div>
             </div>
-            <div class="field"><label>Correo electrónico personal</label><input class="plain" id="rem" type="email" maxlength="120"
+            <div class="field"><label for="rem">Correo electrónico personal</label><input class="plain" id="rem" type="email" maxlength="120"
                 placeholder="tucorreo@ejemplo.com">
               <div class="msg" id="reme"></div>
             </div>
@@ -155,10 +158,6 @@
                 <h3>Pago confirmado</h3>
                 <p>Completa tu registro con los datos de identidad</p>
               </div>
-            </div>
-            <div class="field"><label>DNI (8 dígitos)</label><input class="plain" id="rd" maxlength="8"
-                inputmode="numeric" placeholder="Número de DNI">
-              <div class="msg" id="rde"></div>
             </div>
             <div class="field"><label>Teléfono (opcional)</label><input class="plain" id="rt" maxlength="9"
                 inputmode="numeric" placeholder="9 dígitos">

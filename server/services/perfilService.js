@@ -2,6 +2,8 @@ const { PROCESO_CODIGO } = require('../config');
 const ApplicationError = require('../models/applicationError');
 const { generarCodigoPostulante, validarImagenes } = require('../models/postulante');
 
+const { MAX_REENVIOS } = require('../models/bajaDocumental');
+
 function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento, ticketService = null }) {
   return {
     async obtenerPerfil(id) {
@@ -16,9 +18,10 @@ function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento,
       return { postulante, etapas, pago, ticket };
     },
 
-    async reenviarDocumentos(id, files) {
+    async reenviarDocumentos(id, files, ip) {
       const actuales = await postulanteDAO.buscarDocumentos(id);
       if (!actuales) throw new ApplicationError(401, 'Cuenta no encontrada.');
+      if (actuales.reenvios >= MAX_REENVIOS) throw new ApplicationError(409, 'Alcanzaste los tres reenvíos permitidos.');
       if (actuales.estado !== 'Observado') {
         throw new ApplicationError(409, 'Solo puedes volver a enviar documentos cuando Admisión los observa.');
       }
@@ -35,7 +38,7 @@ function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento,
         for (const [campo, imagen] of Object.entries(imagenes)) {
           nuevos[campo] = await almacenamiento.guardar(imagen.buffer, imagen.tipo);
         }
-        if (!(await postulanteDAO.reemplazarDocumentos(id, nuevos))) {
+        if (!(await postulanteDAO.reemplazarDocumentos(id, nuevos, Number(actuales.reenvios), ip))) {
           throw new ApplicationError(409, 'Tus documentos ya no están observados.');
         }
       } catch (error) {
@@ -45,7 +48,7 @@ function crearServicioPerfil({ postulanteDAO, etapaDAO, pagoDAO, almacenamiento,
       await Promise.all(Object.keys(nuevos).map((campo) => actuales[campo]
         ? almacenamiento.eliminar(actuales[campo]).catch(() => {})
         : null));
-      return { reemplazados: Object.keys(nuevos), perfil: await this.obtenerPerfil(id) };
+      return this.obtenerPerfil(id);
     },
 
     async obtenerFoto(id) {

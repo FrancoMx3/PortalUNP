@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [1.2.0] - 2026-12-02
 
+- Registro inicial por DNI con identidad consultada en ElDNI y guardada antes del pago.
+- Revisión de hasta cuatro entregas documentales, baja administrativa por proceso y revocación de sesión.
+
 - Perfil de consulta para instituciones educativas y migración del esquema de usuarios.
 - Filtro por fecha de alta en estadísticas de inscripción, pagos, estados y exportación CSV.
 - Copia diaria cifrada de MySQL local, retención de siete días y restauración en un esquema nuevo.
