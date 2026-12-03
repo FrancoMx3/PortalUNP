@@ -2,7 +2,9 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'secreto-de-pruebas-con-mas-d
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { load } = require('cheerio/slim');
 const crearApp = require('../server/app');
+const ApplicationError = require('../server/models/applicationError');
 
 test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', async (context) => {
   const llamadas = {};
@@ -20,11 +22,12 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
     },
     consultarIdentidad: async (dni) => {
       if (dni === '00009999') {
-        const error = new Error('Proveedor no disponible.');
-        error.status = 503;
-        throw error;
+        throw new ApplicationError(404, 'No se encontraron datos.', {
+          permitirIngresoManual: true,
+          codigo: 'NO_ENCONTRADO'
+        });
       }
-      return { dni, nombres: 'Ana', apellidos: 'Pérez' };
+      return { dni, nombres: 'Ana', apellidos: 'Pérez', origen: 'apiperu.dev' };
     },
     registroService: {
       validarDniDisponible: async () => {},
@@ -56,7 +59,15 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
   assert.equal(vista.headers.get('x-frame-options'), 'DENY');
   assert.equal(vista.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(vista.headers.get('x-powered-by'), null);
-  assert.match(await vista.text(), /Portal Académico/);
+  const html = await vista.text();
+  assert.match(html, /Portal Académico/);
+  assert.match(html, /consultaremos automáticamente/);
+  assert.match(html, /id="identidadManualAyuda" class="hidden"/);
+  const $ = load(html);
+  assert.equal($('#rd').closest('.field').find('button, a').length, 0);
+  const script = await (await fetch(`${base}/app.js`)).text();
+  assert.match(script, /\$\("rd"\)\.oninput = consultarDni;/);
+  assert.doesNotMatch(script, /api\.apiperu\.dev|APIPERUDEV_TOKEN|Authorization/i);
   for (const ruta of ['/app.js', '/styles.css', '/img/EscudoUNP.png']) {
     const recurso = await fetch(`${base}${ruta}`);
     assert.equal(recurso.status, 200);
@@ -77,7 +88,7 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ dni: '00009999' })
   });
-  assert.equal(consultaFallida.status, 503);
+  assert.equal(consultaFallida.status, 404);
   const { permisoManual } = await consultaFallida.json();
   assert.ok(permisoManual);
   const permisoParaOtroDni = await fetch(`${base}/api/registro/identidad-manual`, {

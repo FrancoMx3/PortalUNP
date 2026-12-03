@@ -1,76 +1,98 @@
-const { load } = require('cheerio/slim');
 const ApplicationError = require('../models/applicationError');
 const { logger } = require('./logger');
 
-const url = 'https://eldni.com/pe/buscar-datos-por-dni';
+const URL_CONSULTA = 'https://api.apiperu.dev/dni';
+const TIMEOUT_MS = 8000;
 
-async function consultarIdentidad(dni, solicitar = fetch, registrar = logger()) {
+function errorConIngresoManual(status, codigo, mensaje) {
+  return new ApplicationError(status, mensaje, { permitirIngresoManual: true, codigo });
+}
+
+async function consultarIdentidad(
+  dni,
+  solicitar = fetch,
+  registrar = logger(),
+  token = process.env.APIPERUDEV_TOKEN
+) {
   if (typeof dni !== 'string' || !/^\d{8}$/.test(dni)) {
     throw new ApplicationError(400, 'El DNI debe tener exactamente ocho dígitos.');
   }
-  const opciones = { signal: AbortSignal.timeout(15000), redirect: 'error' };
-  let etapa = 'cargar_formulario';
+
+  const inicio = Date.now();
   let estadoHttp = null;
-  let respuestaCabeceras = {};
-  const inicioTiempo = Date.now();
-  try {
-    const cabeceras = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-      'Accept-Language': 'es-PE,es;q=0.9,en;q=0.7'
-    };
-    const inicio = await solicitar(url, { ...opciones, headers: cabeceras });
-    estadoHttp = inicio.status;
-    respuestaCabeceras = {
-      servidor: inicio.headers.get('server'),
-      cloudflareRay: inicio.headers.get('cf-ray'),
-      tipoContenido: inicio.headers.get('content-type')
-    };
-    if (!inicio.ok) throw new Error('PROVEEDOR_HTTP_' + inicio.status);
-    const formulario = load(await inicio.text());
-    const token = formulario('#buscar-datos-por-dni input[name="_token"]').val();
-    if (!token) throw new Error('TOKEN_NO_ENCONTRADO');
-    const cookie = inicio.headers.getSetCookie().map(valor => valor.split(';')[0]).join('; ');
-    if (!cookie) throw new Error('COOKIE_NO_ENCONTRADA');
-    const cuerpo = new FormData();
-    cuerpo.set('dni', dni);
-    cuerpo.set('_token', token);
-    etapa = 'enviar_consulta';
-    const respuesta = await solicitar(url, { ...opciones, method: 'POST',
-      headers: { ...cabeceras, Cookie: cookie, Referer: url, Origin: 'https://eldni.com' }, body: cuerpo });
-    estadoHttp = respuesta.status;
-    respuestaCabeceras = {
-      servidor: respuesta.headers.get('server'),
-      cloudflareRay: respuesta.headers.get('cf-ray'),
-      tipoContenido: respuesta.headers.get('content-type')
-    };
-    if (!respuesta.ok) throw new Error('PROVEEDOR_HTTP_' + respuesta.status);
-    etapa = 'leer_resultado';
-    const html = await respuesta.text();
-    const datos = load(html);
-    if (!datos('#dni2').length) {
-      throw new Error(/captcha|cloudflare|access denied|verify you are human/i.test(html)
-        ? 'PROVEEDOR_RECHAZO_AUTOMATIZACION'
-        : 'ESTRUCTURA_RESULTADO_CAMBIO');
-    }
-    if (!datos('#dni2').val()) throw new ApplicationError(404, 'ElDNI no encontró datos para ese número.');
-    const nombres = String(datos('#nombres').val() || '').trim();
-    const apellidos = ['#apellidop', '#apellidom'].map(id => datos(id).val()).filter(Boolean).join(' ').trim();
-    if (datos('#dni2').val() !== dni || !nombres || !apellidos) throw new Error('RESULTADO_INCOMPLETO');
-    return { dni, nombres, apellidos };
-  } catch (error) {
-    if (error instanceof ApplicationError) throw error;
-    registrar.warn('CONSULTA_DNI_FALLIDA', {
-      tipo: 'integracion_externa',
-      proveedor: 'eldni.com',
-      etapa,
-      estadoHttp,
-      ...respuestaCabeceras,
-      codigo: error.cause && error.cause.code,
-      motivo: error.message,
-      duracionMs: Date.now() - inicioTiempo
-    });
-    throw new ApplicationError(503, 'No se pudo consultar ElDNI. Intenta nuevamente en unos minutos.');
+  let codigoProveedor = null;
+  const logSeguro = (nivel, mensaje, etapa) => registrar[nivel](mensaje, {
+    tipo: 'integracion_externa',
+    proveedor: 'apiperu.dev',
+    etapa,
+    estadoHttp,
+    codigoProveedor,
+    duracionMs: Date.now() - inicio
+  });
+
+  if (typeof token !== 'string' || !token.trim()) {
+    logSeguro('error', 'CONSULTA_DNI_NO_CONFIGURADA', 'configuracion');
+    throw errorConIngresoManual(503, 'PROVEEDOR_NO_CONFIGURADO',
+      'No se pudo recuperar la identidad automáticamente. Ingresa los nombres como figuran en el DNI.');
   }
+
+  let respuesta;
+  try {
+    respuesta = await solicitar(URL_CONSULTA, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ dni })
+    });
+    estadoHttp = respuesta.status;
+  } catch (error) {
+    logSeguro('warn', 'CONSULTA_DNI_FALLIDA', 'solicitud');
+    throw errorConIngresoManual(503, 'PROVEEDOR_NO_DISPONIBLE',
+      'El servicio de consulta no respondió. Ingresa los nombres como figuran en el DNI.');
+  }
+
+  let cuerpo;
+  try {
+    cuerpo = await respuesta.json();
+    codigoProveedor = typeof cuerpo?.code === 'string' ? cuerpo.code : null;
+  } catch {
+    logSeguro('warn', 'CONSULTA_DNI_RESPUESTA_INVALIDA', 'leer_respuesta');
+    throw errorConIngresoManual(503, 'RESPUESTA_INVALIDA',
+      'No se pudo recuperar la identidad. Ingresa los nombres como figuran en el DNI.');
+  }
+
+  if (codigoProveedor === 'document_not_found') {
+    logSeguro('info', 'CONSULTA_DNI_SIN_RESULTADO', 'consulta');
+    throw errorConIngresoManual(404, 'NO_ENCONTRADO',
+      'No se encontraron datos para este DNI. Escribe tus nombres y apellidos tal como aparecen en el documento.');
+  }
+
+  if (!respuesta.ok || cuerpo?.success !== true || codigoProveedor !== 'found') {
+    logSeguro('warn', 'CONSULTA_DNI_FALLIDA', 'consulta');
+    throw errorConIngresoManual(503, 'PROVEEDOR_NO_DISPONIBLE',
+      'No se pudo recuperar la identidad automáticamente. Ingresa los nombres como figuran en el DNI.');
+  }
+
+  const datos = cuerpo.data || {};
+  const nombres = String(datos.nombres || '').trim().replace(/\s+/g, ' ');
+  const apellidoPaterno = String(datos.apellido_paterno || '').trim();
+  const apellidoMaterno = String(datos.apellido_materno || '').trim();
+  const numero = String(datos.numero || '');
+  const apellidos = [apellidoPaterno, apellidoMaterno].filter(Boolean).join(' ').replace(/\s+/g, ' ');
+
+  if (numero !== dni || !nombres || !apellidoPaterno || !apellidoMaterno) {
+    logSeguro('warn', 'CONSULTA_DNI_RESPUESTA_INCOMPLETA', 'validar_respuesta');
+    throw errorConIngresoManual(503, 'RESPUESTA_INCOMPLETA',
+      'No se pudo recuperar la identidad automáticamente. Ingresa los nombres como figuran en el DNI.');
+  }
+
+  logSeguro('info', 'CONSULTA_DNI_OK', 'consulta');
+  return { dni, nombres, apellidos, origen: 'apiperu.dev' };
 }
+
 module.exports = consultarIdentidad;

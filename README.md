@@ -89,7 +89,7 @@ Conserva el evento `RESTAURACION_OK`. En el esquema recuperado compara el númer
 
 ## Identidad y revisión de documentos
 
-En Registro, el postulante introduce su DNI de ocho dígitos. El servidor consulta el formulario público de ElDNI por HTTPS y devuelve los nombres y apellidos de solo lectura con un comprobante de 15 minutos. El primer paso guarda la identidad y el correo personal. Ante una interrupción del proveedor, el formulario permite reintentar antes del pago. Un borrador anterior que ya tenga pago puede retomar este paso con la misma cookie de registro.
+En Registro, el postulante introduce su DNI de ocho dígitos. Al completar el último dígito, el navegador solicita la consulta al backend; el servidor llama a ApiPeruDev con `APIPERUDEV_TOKEN` y nunca entrega el token al cliente. Cuando la API encuentra el número, el backend devuelve nombres y apellidos en campos de solo lectura con un comprobante de 15 minutos. Si la API no encuentra datos o no está disponible, habilita el ingreso manual; el personal debe cotejarlo con el DNI presentado. El proveedor advierte que esta consulta usa un padrón reducido y puede no contener datos de menores; un resultado sin datos no confirma por sí solo la edad ni la inexistencia del DNI. Un borrador anterior que ya tenga pago puede retomar este paso con la misma cookie de registro.
 
 La primera entrega admite tres reenvíos. Cada reenvío requiere una observación anterior y al menos una imagen válida. El cuarto envío se puede aprobar o dar de baja desde **Postulantes → detalle → Documentos** con el rol Dirección o Verificación. La baja retira la ficha del padrón activo, conserva los pagos y la auditoría e impide el acceso y una nueva inscripción con ese DNI hasta el próximo proceso. Los reenvíos históricos se cuentan a partir de la auditoría.
 
@@ -120,6 +120,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 | `NODE_ENV` | `production` en AWS |
 | `JWT_SECRET` | Firma de sesiones y tickets (mínimo 32 caracteres) |
 | `ARCHIVOS_CLAVE` | Clave AES-256 de las imágenes (64 caracteres hexadecimales; obligatoria en producción) |
+| `APIPERUDEV_TOKEN` | Token Bearer privado para `https://api.apiperu.dev/dni`; se configura como secreto de entorno, nunca en el frontend ni en Git |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL. En Elastic Beanstalk se usan las `RDS_*` que crea el entorno |
 | `DB_SSL` | `si`: conexión cifrada con Amazon RDS |
 | `ALMACENAMIENTO` | `disco` (local) o `bd` (imágenes cifradas en MySQL; usado en AWS) |

@@ -23,6 +23,13 @@ const registro = rateLimit({
   message: { error: 'Demasiadas solicitudes desde esta red. Inténtalo más tarde.' }
 });
 
+const consultaIdentidad = rateLimit({
+  ...base,
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  message: { error: 'Se alcanzó el límite temporal de consultas de identidad. Inténtalo más tarde.' }
+});
+
 const verificacion = rateLimit({
   ...base,
   windowMs: 15 * 60 * 1000,
@@ -30,4 +37,4 @@ const verificacion = rateLimit({
   message: { error: 'Demasiadas consultas. Inténtalo más tarde.' }
 });
 
-module.exports = { login, loginPersonal, registro, verificacion };
+module.exports = { login, loginPersonal, registro, consultaIdentidad, verificacion };

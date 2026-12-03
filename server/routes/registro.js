@@ -5,7 +5,7 @@ const { subirDocumentosRegistro } = require('../middleware/subidaArchivos');
 
 function crearRutasRegistro(controlador, { requireRegistro }) {
   const router = express.Router();
-  router.post('/registro/dni', limiters.registro, asyncHandler(controlador.consultarDni));
+  router.post('/registro/dni', limiters.consultaIdentidad, asyncHandler(controlador.consultarDni));
   router.post('/registro/identidad-manual', limiters.registro, asyncHandler(controlador.confirmarIdentidadManual));
   router.post('/registro/basico', limiters.registro, asyncHandler(controlador.registrarBasico));
   router.post('/registro/pago', limiters.registro, requireRegistro, asyncHandler(controlador.registrarPago));

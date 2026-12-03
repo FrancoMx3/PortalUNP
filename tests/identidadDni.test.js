@@ -2,73 +2,125 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const consultar = require('../server/infrastructure/identidadDni');
 
-function proveedor(campos) {
-  return async (_url, opciones) => {
-    if (!opciones.method) {
-      assert.match(opciones.headers['User-Agent'], /^Mozilla\/5\.0/);
-      assert.match(opciones.headers.Accept, /text\/html/);
-      return new Response('<form id="buscar-datos-por-dni"><input name="_token" value="prueba"></form>',
-        { headers: [
-          ['Set-Cookie', 'sesion=ensayo; Path=/; Secure'],
-          ['Set-Cookie', 'preferencia=es; Path=/; Secure']
-        ] });
-    }
-    assert.equal(opciones.headers.Cookie, 'sesion=ensayo; preferencia=es');
-    assert.equal(opciones.headers.Origin, 'https://eldni.com');
-    assert.equal(opciones.headers.Referer, 'https://eldni.com/pe/buscar-datos-por-dni');
-    assert.equal(opciones.body.get('_token'), 'prueba');
-    assert.equal(opciones.body.get('dni'), '00001234');
-    return new Response(Object.entries(campos).map(([k, v]) => '<input id="' + k + '" value="' + v + '">').join(''));
+const TOKEN = 'token-ficticio-para-pruebas';
+const DNI = '00001234';
+
+function respuesta(datos, status = 200) {
+  return new Response(JSON.stringify(datos), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+
+function registrador() {
+  const eventos = [];
+  return {
+    eventos,
+    info: (mensaje, datos) => eventos.push({ nivel: 'INFO', mensaje, ...datos }),
+    warn: (mensaje, datos) => eventos.push({ nivel: 'WARN', mensaje, ...datos }),
+    error: (mensaje, datos) => eventos.push({ nivel: 'ERROR', mensaje, ...datos })
   };
 }
 
-test('conserva los ceros del DNI, los dos apellidos y los caracteres del proveedor', async () => {
-  const campos = { dni2: '00001234', nombres: 'ANA MARÍA', apellidop: 'DEL RÍO', apellidom: 'MUÑOZ' };
-  assert.deepEqual(await consultar(campos.dni2, proveedor(campos)), {
-    dni: '00001234', nombres: 'ANA MARÍA', apellidos: 'DEL RÍO MUÑOZ'
-  });
-});
-
-test('rechaza formato inválido, persona ausente, respuesta cruzada y caída del proveedor', async () => {
-  await assert.rejects(consultar('123', () => assert.fail()), { status: 400 });
-  await assert.rejects(consultar('00001234', proveedor({ dni2: '' })), { status: 404 });
-  await assert.rejects(consultar('00001234', proveedor({ dni2: '00009999', nombres: 'Ana', apellidop: 'Pérez' })), { status: 503 });
-  await assert.rejects(consultar('00001234', async () => { throw Error(); }), { status: 503 });
-});
-
-test('informa que el proveedor rechazó la petición automática sin guardar datos personales en el log', async () => {
-  let diagnostico;
-  const registrar = { warn: (_mensaje, datos) => { diagnostico = datos; } };
-  const fetchProveedor = async (_url, opciones) => {
-    if (!opciones.method) {
-      return new Response('<form id="buscar-datos-por-dni"><input name="_token" value="privado"></form>',
-        { headers: { 'Set-Cookie': 'sesion=privada; Path=/' } });
-    }
-    return new Response('<html><title>Verify you are human</title></html>');
+test('consulta la API REST desde el servidor y separa nombres y apellidos', async () => {
+  const registro = registrador();
+  const fetchApi = async (url, opciones) => {
+    assert.equal(url, 'https://api.apiperu.dev/dni');
+    assert.equal(opciones.method, 'POST');
+    assert.equal(opciones.redirect, 'error');
+    assert.equal(opciones.headers.Accept, 'application/json');
+    assert.equal(opciones.headers['Content-Type'], 'application/json');
+    assert.equal(opciones.headers.Authorization, `Bearer ${TOKEN}`);
+    assert.deepEqual(JSON.parse(opciones.body), { dni: DNI });
+    assert.ok(opciones.signal);
+    return respuesta({
+      success: true,
+      code: 'found',
+      data: {
+        numero: DNI,
+        nombres: 'ANA MARÍA',
+        apellido_paterno: 'DEL RÍO',
+        apellido_materno: 'MUÑOZ'
+      }
+    });
   };
 
-  await assert.rejects(consultar('00001234', fetchProveedor, registrar), {
-    status: 503,
-    message: 'No se pudo consultar ElDNI. Intenta nuevamente en unos minutos.'
+  assert.deepEqual(await consultar(DNI, fetchApi, registro, TOKEN), {
+    dni: DNI,
+    nombres: 'ANA MARÍA',
+    apellidos: 'DEL RÍO MUÑOZ',
+    origen: 'apiperu.dev'
   });
-  assert.equal(diagnostico.etapa, 'leer_resultado');
-  assert.equal(diagnostico.motivo, 'PROVEEDOR_RECHAZO_AUTOMATIZACION');
-  assert.equal(JSON.stringify(diagnostico).includes('00001234'), false);
-  assert.equal(JSON.stringify(diagnostico).includes('privada'), false);
+  assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_OK');
+  assert.equal(JSON.stringify(registro.eventos).includes(TOKEN), false);
+  assert.equal(JSON.stringify(registro.eventos).includes(DNI), false);
 });
 
-test('identifica un HTTP 404 al cargar el formulario y captura metadatos de Cloudflare', async () => {
-  let diagnostico;
-  const registrar = { warn: (_mensaje, datos) => { diagnostico = datos; } };
-  const respuesta = new Response('Not found', {
-    status: 404,
-    headers: { server: 'cloudflare', 'cf-ray': 'ensayo-TEST', 'content-type': 'text/html' }
+test('rechaza DNI inválido antes de contactar al proveedor', async () => {
+  await assert.rejects(consultar('123', () => assert.fail('No debe llamar a la API'), registrador(), TOKEN), {
+    status: 400
+  });
+});
+
+test('permite el ingreso manual cuando el proveedor informa que no hay datos', async () => {
+  const registro = registrador();
+  await assert.rejects(
+    consultar(DNI, async () => respuesta({
+      success: false,
+      code: 'document_not_found',
+      retryable: false,
+      message: 'DNI no encontrado'
+    }, 404), registro, TOKEN),
+    (error) => error.status === 404
+      && error.details.permitirIngresoManual === true
+      && error.details.codigo === 'NO_ENCONTRADO'
+  );
+  assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_SIN_RESULTADO');
+  assert.equal(JSON.stringify(registro.eventos).includes(DNI), false);
+});
+
+test('no confunde un 404 de ruta o formato con la ausencia del DNI', async () => {
+  await assert.rejects(
+    consultar(DNI, async () => respuesta({ success: false, code: 'route_not_found' }, 404), registrador(), TOKEN),
+    (error) => error.status === 503 && error.details.codigo === 'PROVEEDOR_NO_DISPONIBLE'
+  );
+});
+
+test('deja continuar manualmente ante caídas del proveedor sin guardar datos de identidad', async () => {
+  const registro = registrador();
+  await assert.rejects(
+    consultar(DNI, async () => respuesta({
+      success: false,
+      code: 'upstream_unavailable',
+      message: 'Error de conexión'
+    }, 503), registro, TOKEN),
+    (error) => error.status === 503
+      && error.details.permitirIngresoManual === true
+      && error.details.codigo === 'PROVEEDOR_NO_DISPONIBLE'
+  );
+  assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_FALLIDA');
+  assert.equal(JSON.stringify(registro.eventos).includes(TOKEN), false);
+  assert.equal(JSON.stringify(registro.eventos).includes(DNI), false);
+});
+
+test('si falta el token no hace una petición externa y deja disponible el modo manual', async () => {
+  const registro = registrador();
+  await assert.rejects(
+    consultar(DNI, () => assert.fail('No debe llamar a la API'), registro, ''),
+    (error) => error.status === 503 && error.details.permitirIngresoManual === true
+  );
+  assert.equal(registro.eventos[0].mensaje, 'CONSULTA_DNI_NO_CONFIGURADA');
+});
+
+test('no acepta números o nombres incompletos de una respuesta exitosa', async () => {
+  const fetchApi = async () => respuesta({
+    success: true,
+    code: 'found',
+    data: { numero: '00009999', nombres: 'ANA', apellido_paterno: 'PÉREZ', apellido_materno: 'RÍOS' }
   });
 
-  await assert.rejects(consultar('00001234', async () => respuesta, registrar), { status: 503 });
-  assert.equal(diagnostico.etapa, 'cargar_formulario');
-  assert.equal(diagnostico.estadoHttp, 404);
-  assert.equal(diagnostico.motivo, 'PROVEEDOR_HTTP_404');
-  assert.equal(diagnostico.servidor, 'cloudflare');
-  assert.equal(diagnostico.cloudflareRay, 'ensayo-TEST');
+  await assert.rejects(
+    consultar(DNI, fetchApi, registrador(), TOKEN),
+    (error) => error.status === 503 && error.details.codigo === 'RESPUESTA_INCOMPLETA'
+  );
 });

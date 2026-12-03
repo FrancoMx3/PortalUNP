@@ -19,13 +19,17 @@ function crearControladorRegistro(registroService, eventos = eventosNulos, consu
       try {
         identidad = await consultar(req.body.dni);
       } catch (error) {
-        if (error.status !== 503) throw error;
+        if (error.details?.permitirIngresoManual !== true) throw error;
         const permisoManual = jwt.sign(
           { dni: req.body.dni, typ: 'identidad_manual_fallback' },
           JWT_SECRET,
           { expiresIn: '15m' }
         );
-        res.set('Cache-Control', 'no-store').status(503).json({ error: error.message, permisoManual });
+        res.set('Cache-Control', 'no-store').status(error.status).json({
+          error: error.message,
+          codigo: error.details.codigo,
+          permisoManual
+        });
         return;
       }
       const comprobante = jwt.sign({ ...identidad, typ: 'identidad' }, JWT_SECRET, { expiresIn: '15m' });
@@ -46,7 +50,7 @@ function crearControladorRegistro(registroService, eventos = eventosNulos, consu
       if (!/^\d{8}$/.test(dni)) throw new ApplicationError(400, 'El DNI debe tener exactamente ocho dígitos.');
       if (nombres.length < 2 || nombres.length > 80 || !PATRON_NOMBRE.test(nombres)
           || apellidos.length < 2 || apellidos.length > 80 || !PATRON_NOMBRE.test(apellidos)) {
-        throw new ApplicationError(400, 'Revisa los nombres y apellidos copiados de ElDNI.');
+        throw new ApplicationError(400, 'Revisa los nombres y apellidos; deben coincidir con el DNI.');
       }
       await registroService.validarDniDisponible(dni);
       const identidad = { dni, nombres, apellidos, origen: 'manual', typ: 'identidad' };
@@ -61,7 +65,7 @@ function crearControladorRegistro(registroService, eventos = eventosNulos, consu
         identidad = jwt.verify(req.body?.comprobante, JWT_SECRET, { algorithms: ['HS256'] });
       } catch { /* La consulta debe seguir vigente. */ }
       if (!identidad || identidad.typ !== 'identidad' || identidad.dni !== req.body.dni
-          || !['eldni.com', 'manual'].includes(identidad.origen || 'eldni.com')) {
+          || !['apiperu.dev', 'manual'].includes(identidad.origen)) {
         throw new ApplicationError(400, 'Vuelve a consultar el DNI antes de continuar.');
       }
       const resultado = await registroService.registrarBasico({

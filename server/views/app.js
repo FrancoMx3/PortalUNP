@@ -555,46 +555,46 @@ function vImagen(i, m, etiqueta) {
 var consultaActual = 0;
 var identidadManual = false;
 var permisoIdentidadManual = null;
+var consultaDniPendiente = false;
 function consultarDni() {
     var turno = ++consultaActual;
     regData = {};
     identidadManual = false;
     permisoIdentidadManual = null;
+    consultaDniPendiente = false;
     $("rn").value = $("ra").value = "";
     $("rn").readOnly = $("ra").readOnly = true;
-    $("reintentarDni").classList.add("hidden");
-    $("consultaManualElDni").classList.add("hidden");
     $("identidadManualAyuda").classList.add("hidden");
     if (!vD()) return;
     var dni = $("rd").value;
-    $("rde").textContent = "Consultando ElDNI…";
+    consultaDniPendiente = true;
+    $("rde").textContent = "Consultando datos de identidad…";
     api("/api/registro/dni", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dni: dni })
     }).then(function (datos) {
         if (turno !== consultaActual || $("rd").value !== dni) return;
+        consultaDniPendiente = false;
         regData = datos;
         $("rn").value = datos.nombres;
         $("ra").value = datos.apellidos;
         $("rn").readOnly = $("ra").readOnly = true;
-        $("rde").textContent = "Identidad encontrada.";
+        $("rde").textContent = "Datos de identidad encontrados.";
         gen();
     }).catch(function (error) {
         if (turno !== consultaActual) return;
-        $("reintentarDni").classList.remove("hidden");
-        if (error.status === 503 && error.permisoManual) {
+        consultaDniPendiente = false;
+        if (error.permisoManual) {
             identidadManual = true;
             permisoIdentidadManual = error.permisoManual;
             $("rn").readOnly = $("ra").readOnly = false;
-            $("consultaManualElDni").classList.remove("hidden");
             $("identidadManualAyuda").classList.remove("hidden");
-            $("rde").textContent = "No se pudo consultar ElDNI desde el servidor. Puedes abrir ElDNI y copiar los datos para continuar.";
+            $("rde").textContent = error.message || "No se encontraron datos. Escribe tus nombres y apellidos tal como aparecen en el DNI.";
         } else {
             $("rde").textContent = error.message;
         }
     });
 }
 $("rd").oninput = consultarDni;
-$("reintentarDni").onclick = consultarDni;
 
 $("rem").oninput = function () {
     if ($("rem").value) vEmail();
@@ -605,6 +605,10 @@ $("rf1").addEventListener("submit", function (e) {
 
     if (!vEmail()) return;
     if (!regData.comprobante || regData.dni !== $("rd").value) {
+        if (consultaDniPendiente) {
+            $("rde").textContent = "Espera a que termine la consulta de identidad.";
+            return;
+        }
         if (!identidadManual || !$("rn").value.trim() || !$("ra").value.trim()) {
             $("rde").textContent = "Consulta un DNI válido antes de continuar.";
             return;
@@ -656,7 +660,6 @@ $("rf1").addEventListener("submit", function (e) {
         .catch(function (err) {
             toast(err.message);
 
-            if (err.status === 400) $("reintentarDni").classList.remove("hidden");
             if (err.status === 403) $("rde").textContent = err.message;
             if (err.status === 409) {
                 lt(1);
