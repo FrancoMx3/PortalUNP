@@ -20,6 +20,7 @@ function api(url, opts) {
                     if (!r.ok) {
                         var err = new Error(data.error || "No se pudo completar la operación.");
                         err.status = r.status;
+                        err.permisoManual = data.permisoManual;
                         throw err;
                     }
                     return data;
@@ -552,11 +553,18 @@ function vImagen(i, m, etiqueta) {
 }
 
 var consultaActual = 0;
+var identidadManual = false;
+var permisoIdentidadManual = null;
 function consultarDni() {
     var turno = ++consultaActual;
     regData = {};
+    identidadManual = false;
+    permisoIdentidadManual = null;
     $("rn").value = $("ra").value = "";
+    $("rn").readOnly = $("ra").readOnly = true;
     $("reintentarDni").classList.add("hidden");
+    $("consultaManualElDni").classList.add("hidden");
+    $("identidadManualAyuda").classList.add("hidden");
     if (!vD()) return;
     var dni = $("rd").value;
     $("rde").textContent = "Consultando ElDNI…";
@@ -567,12 +575,22 @@ function consultarDni() {
         regData = datos;
         $("rn").value = datos.nombres;
         $("ra").value = datos.apellidos;
+        $("rn").readOnly = $("ra").readOnly = true;
         $("rde").textContent = "Identidad encontrada.";
         gen();
     }).catch(function (error) {
         if (turno !== consultaActual) return;
-        $("rde").textContent = error.message;
         $("reintentarDni").classList.remove("hidden");
+        if (error.status === 503 && error.permisoManual) {
+            identidadManual = true;
+            permisoIdentidadManual = error.permisoManual;
+            $("rn").readOnly = $("ra").readOnly = false;
+            $("consultaManualElDni").classList.remove("hidden");
+            $("identidadManualAyuda").classList.remove("hidden");
+            $("rde").textContent = "No se pudo consultar ElDNI desde el servidor. Puedes abrir ElDNI y copiar los datos para continuar.";
+        } else {
+            $("rde").textContent = error.message;
+        }
     });
 }
 $("rd").oninput = consultarDni;
@@ -587,7 +605,31 @@ $("rf1").addEventListener("submit", function (e) {
 
     if (!vEmail()) return;
     if (!regData.comprobante || regData.dni !== $("rd").value) {
-        $("rde").textContent = "Consulta un DNI válido antes de continuar.";
+        if (!identidadManual || !$("rn").value.trim() || !$("ra").value.trim()) {
+            $("rde").textContent = "Consulta un DNI válido antes de continuar.";
+            return;
+        }
+        var botonManual = $("rf1").querySelector("button[type=submit]");
+        botonManual.disabled = true;
+        $("rde").textContent = "Validando los datos de identidad…";
+        api("/api/registro/identidad-manual", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                dni: $("rd").value,
+                permisoManual: permisoIdentidadManual,
+                nombres: $("rn").value,
+                apellidos: $("ra").value
+            })
+        }).then(function (datos) {
+            regData = datos;
+            gen();
+            botonManual.disabled = false;
+            $("rf1").requestSubmit();
+        }).catch(function (error) {
+            $("rde").textContent = error.message;
+            botonManual.disabled = false;
+        });
         return;
     }
 

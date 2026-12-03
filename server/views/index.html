@@ -70,13 +70,16 @@
               <input class="plain" id="rd" maxlength="8" inputmode="numeric" placeholder="Número de DNI" aria-describedby="rde">
               <div class="msg" id="rde" aria-live="polite"></div>
               <button type="button" id="reintentarDni" class="hidden">Volver a consultar</button>
+              <a id="consultaManualElDni" class="hidden" href="https://eldni.com/pe/buscar-datos-por-dni"
+                target="_blank" rel="noopener noreferrer">Abrir ElDNI para consultar el número</a>
             </div>
             <div class="two">
-              <div class="field"><label for="rn">Nombres</label><input class="plain" id="rn" readonly placeholder="Según tu DNI">
+              <div class="field"><label for="rn">Nombres</label><input class="plain" id="rn" readonly maxlength="80" placeholder="Según tu DNI">
               </div>
-              <div class="field"><label for="ra">Apellidos</label><input class="plain" id="ra" readonly placeholder="Según tu DNI">
+              <div class="field"><label for="ra">Apellidos</label><input class="plain" id="ra" readonly maxlength="80" placeholder="Según tu DNI">
               </div>
             </div>
+            <p id="identidadManualAyuda" class="hidden">Si ElDNI no carga desde el servidor, consulta el DNI en la pestaña de ElDNI y copia aquí los nombres y apellidos exactos. El personal verificará estos datos con las imágenes del DNI.</p>
             <div class="field"><label for="rem">Correo electrónico personal</label><input class="plain" id="rem" type="email" maxlength="120"
                 placeholder="tucorreo@ejemplo.com">
               <div class="msg" id="reme"></div>

@@ -56,3 +56,19 @@ test('informa que el proveedor rechazó la petición automática sin guardar dat
   assert.equal(JSON.stringify(diagnostico).includes('00001234'), false);
   assert.equal(JSON.stringify(diagnostico).includes('privada'), false);
 });
+
+test('identifica un HTTP 404 al cargar el formulario y captura metadatos de Cloudflare', async () => {
+  let diagnostico;
+  const registrar = { warn: (_mensaje, datos) => { diagnostico = datos; } };
+  const respuesta = new Response('Not found', {
+    status: 404,
+    headers: { server: 'cloudflare', 'cf-ray': 'ensayo-TEST', 'content-type': 'text/html' }
+  });
+
+  await assert.rejects(consultar('00001234', async () => respuesta, registrar), { status: 503 });
+  assert.equal(diagnostico.etapa, 'cargar_formulario');
+  assert.equal(diagnostico.estadoHttp, 404);
+  assert.equal(diagnostico.motivo, 'PROVEEDOR_HTTP_404');
+  assert.equal(diagnostico.servidor, 'cloudflare');
+  assert.equal(diagnostico.cloudflareRay, 'ensayo-TEST');
+});

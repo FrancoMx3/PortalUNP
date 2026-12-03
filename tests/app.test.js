@@ -18,7 +18,14 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
         return { id: 5, version: versiones[5], perfil: { postulante: { id: 5 }, etapas: [], pago: null } };
       }
     },
-    consultarIdentidad: async (dni) => ({ dni, nombres: 'Ana', apellidos: 'Pérez' }),
+    consultarIdentidad: async (dni) => {
+      if (dni === '00009999') {
+        const error = new Error('Proveedor no disponible.');
+        error.status = 503;
+        throw error;
+      }
+      return { dni, nombres: 'Ana', apellidos: 'Pérez' };
+    },
     registroService: {
       validarDniDisponible: async () => {},
       registrarBasico: async (body, idRegistro) => {
@@ -59,6 +66,41 @@ test('la vista, las rutas y las cookies conservan el flujo HTTP del portal', asy
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dni: '00001234' })
   });
   const { comprobante } = await consulta.json();
+  const manualSinPermiso = await fetch(`${base}/api/registro/identidad-manual`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dni: '00001234', nombres: 'MARÍA ANA', apellidos: 'PÉREZ RÍOS' })
+  });
+  assert.equal(manualSinPermiso.status, 403);
+  const consultaFallida = await fetch(`${base}/api/registro/dni`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dni: '00009999' })
+  });
+  assert.equal(consultaFallida.status, 503);
+  const { permisoManual } = await consultaFallida.json();
+  assert.ok(permisoManual);
+  const permisoParaOtroDni = await fetch(`${base}/api/registro/identidad-manual`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dni: '00009998', permisoManual, nombres: 'MARÍA ANA', apellidos: 'PÉREZ RÍOS' })
+  });
+  assert.equal(permisoParaOtroDni.status, 403);
+  const identidadManual = await fetch(`${base}/api/registro/identidad-manual`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dni: '00009999', permisoManual, nombres: 'MARÍA ANA', apellidos: 'PÉREZ RÍOS' })
+  });
+  assert.equal(identidadManual.status, 200);
+  const manual = await identidadManual.json();
+  assert.equal(manual.origen, 'manual');
+  assert.equal(manual.nombres, 'MARÍA ANA');
+  const manualInvalida = await fetch(`${base}/api/registro/identidad-manual`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dni: '00009999', permisoManual, nombres: '<script>', apellidos: 'Pérez' })
+  });
+  assert.equal(manualInvalida.status, 400);
   const sinConsulta = await fetch(`${base}/api/registro/basico`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dni: '00004321', comprobante })
   });

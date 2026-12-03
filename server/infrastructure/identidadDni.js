@@ -11,6 +11,7 @@ async function consultarIdentidad(dni, solicitar = fetch, registrar = logger()) 
   const opciones = { signal: AbortSignal.timeout(15000), redirect: 'error' };
   let etapa = 'cargar_formulario';
   let estadoHttp = null;
+  let respuestaCabeceras = {};
   const inicioTiempo = Date.now();
   try {
     const cabeceras = {
@@ -20,7 +21,12 @@ async function consultarIdentidad(dni, solicitar = fetch, registrar = logger()) 
     };
     const inicio = await solicitar(url, { ...opciones, headers: cabeceras });
     estadoHttp = inicio.status;
-    if (!inicio.ok) throw new Error();
+    respuestaCabeceras = {
+      servidor: inicio.headers.get('server'),
+      cloudflareRay: inicio.headers.get('cf-ray'),
+      tipoContenido: inicio.headers.get('content-type')
+    };
+    if (!inicio.ok) throw new Error('PROVEEDOR_HTTP_' + inicio.status);
     const formulario = load(await inicio.text());
     const token = formulario('#buscar-datos-por-dni input[name="_token"]').val();
     if (!token) throw new Error('TOKEN_NO_ENCONTRADO');
@@ -33,7 +39,12 @@ async function consultarIdentidad(dni, solicitar = fetch, registrar = logger()) 
     const respuesta = await solicitar(url, { ...opciones, method: 'POST',
       headers: { ...cabeceras, Cookie: cookie, Referer: url, Origin: 'https://eldni.com' }, body: cuerpo });
     estadoHttp = respuesta.status;
-    if (!respuesta.ok) throw new Error();
+    respuestaCabeceras = {
+      servidor: respuesta.headers.get('server'),
+      cloudflareRay: respuesta.headers.get('cf-ray'),
+      tipoContenido: respuesta.headers.get('content-type')
+    };
+    if (!respuesta.ok) throw new Error('PROVEEDOR_HTTP_' + respuesta.status);
     etapa = 'leer_resultado';
     const html = await respuesta.text();
     const datos = load(html);
@@ -54,6 +65,7 @@ async function consultarIdentidad(dni, solicitar = fetch, registrar = logger()) 
       proveedor: 'eldni.com',
       etapa,
       estadoHttp,
+      ...respuestaCabeceras,
       codigo: error.cause && error.cause.code,
       motivo: error.message,
       duracionMs: Date.now() - inicioTiempo
