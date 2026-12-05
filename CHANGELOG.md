@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Consulta automática del DNI con Decolecta desde el servidor y campos manuales de respaldo cuando la API no devuelve datos o no está disponible.
 - Token de Decolecta configurado mediante la variable privada `DECOLECTA_TOKEN`; no se expone al navegador.
 - Revisión de hasta cuatro entregas documentales, baja administrativa por proceso y revocación de sesión.
+- Devolución automática del pago de inscripción al dar de baja un expediente: el pago pasa a «Devuelto», la recaudación solo suma pagos vigentes y los reportes muestran los pagos devueltos. `server/db/devolucion_pagos.sql` actualiza los entornos existentes y devuelve los pagos de bajas anteriores.
 
 - Perfil de consulta para instituciones educativas y migración del esquema de usuarios.
 - Filtro por fecha de alta en estadísticas de inscripción, pagos, estados y exportación CSV.

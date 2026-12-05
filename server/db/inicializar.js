@@ -40,6 +40,7 @@ async function inicializarBaseDatos({ reset = false, demo = false, avisar = () =
     await conn.query(`USE \`${DB.database}\``);
     await conn.query(sql);
     await conn.query(fs.readFileSync(path.join(__dirname, 'bajas_documentales.sql'), 'utf8'));
+    await conn.query(fs.readFileSync(path.join(__dirname, 'devolucion_pagos.sql'), 'utf8'));
     const [[columna]] = await conn.query("SHOW COLUMNS FROM usuarios LIKE 'rol'");
     if (columna.Type === "enum('DIRECTOR','VERIFICADOR','TESORERIA','MESA_AYUDA')") {
       await conn.query("ALTER TABLE usuarios MODIFY rol ENUM('DIRECTOR','VERIFICADOR','TESORERIA','MESA_AYUDA','INSTITUCION') NOT NULL");

@@ -240,11 +240,13 @@
         if (p.reenvios >= 3) {
           acciones.appendChild(el("button", { type: "button", class: "b-obs", texto: "Dar de baja del proceso",
             onclick: function () {
-              if (!window.confirm("¿Dar de baja a " + p.nombres + " " + p.apellidos + "? Solo podrá registrarse en el próximo proceso.")) return;
-              enviar("/api/admin/postulantes/" + p.id, "DELETE").then(function () {
+              if (!window.confirm("¿Dar de baja a " + p.nombres + " " + p.apellidos + "? Se devolverá su pago de inscripción y solo podrá registrarse en el próximo proceso.")) return;
+              enviar("/api/admin/postulantes/" + p.id, "DELETE").then(function (r) {
                 $("cerrarDetalle").onclick();
                 cargarPostulantes();
-                toast("Postulación dada de baja.");
+                toast(r.devolucion
+                  ? "Postulación dada de baja. Pago " + r.devolucion.referencia + " devuelto (S/ " + Number(r.devolucion.monto).toFixed(2) + ")."
+                  : "Postulación dada de baja.");
               }).catch(manejarError);
             } }));
         } else {
@@ -376,9 +378,11 @@
         ["Pagos validados", r.resumen.pagos],
         ["Documentos pendientes", r.resumen.pendientes],
         ["Documentos observados", r.resumen.observados],
-        ["Documentos aprobados", r.resumen.aprobados]
+        ["Documentos aprobados", r.resumen.aprobados],
+        ["Pagos devueltos", r.resumen.devoluciones]
       ];
       if (r.resumen.recaudado !== undefined) tarjetas.push(["Recaudación simulada", "S/ " + Number(r.resumen.recaudado).toFixed(2)]);
+      if (r.resumen.devuelto !== undefined) tarjetas.push(["Monto devuelto", "S/ " + Number(r.resumen.devuelto).toFixed(2)]);
       var caja = limpiar($("resumen"));
       tarjetas.forEach(function (t) { caja.appendChild(el("div", { class: "card" }, [el("small", { texto: t[0] }), el("b", { texto: String(t[1]) })])); });
 

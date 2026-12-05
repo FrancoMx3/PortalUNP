@@ -140,6 +140,68 @@ test('la institución consulta estadísticas y carece de acceso a fichas, export
   }
 });
 
+test('la baja devuelve el pago y la recaudación solo cuenta los pagos vigentes', async () => {
+  const bajas = [];
+  const { servicio } = crearServicio({
+    adminDAO: {
+      darDeBaja: async (id, usuarioId) => {
+        bajas.push([id, usuarioId]);
+        return id === 7 ? { devolucion: { referencia: 'TXN-1', monto: 400 } } : null;
+      },
+      resumen: async () => ({ registrados: 1, pagos: 1, recaudado: 400, devoluciones: 1, devuelto: 400 }),
+      postulantesPorArea: async () => [],
+      postulantesPorEscuela: async () => []
+    }
+  });
+  await assert.rejects(servicio.darDeBaja(USUARIOS.tesoreria, 7), { status: 403 });
+  assert.deepEqual(await servicio.darDeBaja(USUARIOS.verificador, '7'), { devolucion: { referencia: 'TXN-1', monto: 400 } });
+  await assert.rejects(servicio.darDeBaja(USUARIOS.director, 8), { status: 409 });
+  assert.deepEqual(bajas, [[7, 2], [8, 1]]);
+  const tesoreria = (await servicio.reportes(USUARIOS.tesoreria)).resumen;
+  assert.equal(tesoreria.recaudado, 400);
+  assert.equal(tesoreria.devuelto, 400);
+  const institucion = (await servicio.reportes({ rol: 'INSTITUCION' })).resumen;
+  assert.equal(institucion.devoluciones, 1);
+  assert.equal(institucion.devuelto, undefined);
+  assert.equal(institucion.recaudado, undefined);
+});
+
+test('la baja y la devolución del pago se confirman en la misma transacción', async () => {
+  const crearAdminDAO = require('../server/dao/adminDAO');
+  function poolSimulado(reenvios) {
+    const registro = { sentencias: [], confirmada: false };
+    const conexion = {
+      beginTransaction: async () => {},
+      commit: async () => { registro.confirmada = true; },
+      rollback: async () => {},
+      release: () => {},
+      execute: async (sql, valores) => {
+        registro.sentencias.push({ sql: sql.replace(/\s+/g, ' ').trim(), valores });
+        if (/FROM postulantes p/.test(sql)) return [[{ dni: '12345678', email: 'a@alumnos.unp.edu.pe', convocatoria: 'Admisión 2027-II', reenvios }]];
+        if (/^\s*SELECT referencia/.test(sql)) return [[{ referencia: 'TXN-1', monto: '400.00' }]];
+        return [{ affectedRows: 1 }];
+      }
+    };
+    return { registro, pool: { getConnection: async () => conexion } };
+  }
+  const completo = poolSimulado(3);
+  const resultado = await crearAdminDAO(completo.pool).darDeBaja(7, 2);
+  assert.deepEqual(resultado, { devolucion: { referencia: 'TXN-1', monto: 400 } });
+  assert.ok(completo.registro.confirmada);
+  const devolucion = completo.registro.sentencias.find((s) => s.sql.startsWith('UPDATE pagos'));
+  assert.match(devolucion.sql, /SET estado = 'Devuelto' WHERE postulante_id = \? AND estado = 'Validado'/);
+  assert.deepEqual(devolucion.valores, [7]);
+
+  const incompleto = poolSimulado(2);
+  assert.equal(await crearAdminDAO(incompleto.pool).darDeBaja(7, 2), null);
+  assert.equal(incompleto.registro.sentencias.some((s) => /^(UPDATE|INSERT)/.test(s.sql)), false);
+
+  let consulta = '';
+  await crearAdminDAO({ query: async (sql) => { consulta = sql.replace(/\s+/g, ' '); return [[{}]]; } }).resumen();
+  assert.match(consulta, /SUM\(CASE WHEN pg\.estado = 'Validado' THEN pg\.monto END\), 0\) AS recaudado/);
+  assert.match(consulta, /SUM\(CASE WHEN pg\.estado = 'Devuelto' THEN pg\.monto END\), 0\) AS devuelto/);
+});
+
 test('reportes y CSV rechazan fechas inexistentes, duplicadas e intervalos invertidos', async () => {
   const { servicio } = crearServicio();
   for (const rango of [{ desde: '2026-02-29' }, { hasta: 'texto' }, { desde: ['2026-01-01'] },

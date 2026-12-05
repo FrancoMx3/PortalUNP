@@ -68,9 +68,12 @@ function crearControladorAdministracion(adminService, sesionService, eventos = e
     },
 
     darDeBaja: async (req, res) => {
-      await adminService.darDeBaja(req.personal, req.params.id);
+      const { devolucion } = await adminService.darDeBaja(req.personal, req.params.id);
       await evento(req, 'BAJA_DOCUMENTAL', req.params.id, 'Límite de reenvíos');
-      res.json({ ok: true });
+      if (devolucion) {
+        await evento(req, 'PAGO_DEVUELTO', req.params.id, `${devolucion.referencia} · S/ ${devolucion.monto.toFixed(2)}`);
+      }
+      res.json({ ok: true, devolucion });
     },
 
     verificarDocumentos: async (req, res) => {

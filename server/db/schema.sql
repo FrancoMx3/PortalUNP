@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   postulante_id INT UNSIGNED NOT NULL,
   referencia VARCHAR(30) NOT NULL,
   monto DECIMAL(8,2) NOT NULL,
-  estado ENUM('Pendiente','Validado') NOT NULL DEFAULT 'Pendiente',
+  estado ENUM('Pendiente','Validado','Devuelto') NOT NULL DEFAULT 'Pendiente',
   metodo VARCHAR(20) NOT NULL DEFAULT 'simulado',
   pagado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_pagos_referencia (referencia),

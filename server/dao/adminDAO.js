@@ -132,6 +132,7 @@ function crearAdminDAO(pool) {
       });
     },
 
+    // La baja y la devolución del pago forman una sola operación: o se aplican ambas o ninguna.
     async darDeBaja(id, usuarioId) {
       return ejecutarTransaccion(pool, async (conexion) => {
         const [filas] = await conexion.execute(
@@ -140,7 +141,10 @@ function crearAdminDAO(pool) {
               AND p.estado_documentos IN ('Pendiente', 'Observado') FOR UPDATE`, [id]
         );
         const ficha = filas[0];
-        if (!ficha || ficha.reenvios < MAX_REENVIOS) return false;
+        if (!ficha || ficha.reenvios < MAX_REENVIOS) return null;
+        const [pagos] = await conexion.execute(
+          `SELECT referencia, monto FROM pagos WHERE postulante_id = ? AND estado = 'Validado' FOR UPDATE`, [id]
+        );
         await conexion.execute(
           'INSERT INTO bajas_documentales (postulante_id, proceso, dni, email, usuario_id) VALUES (?, ?, ?, ?, ?)',
           [id, ficha.convocatoria, ficha.dni, ficha.email, usuarioId]
@@ -149,7 +153,12 @@ function crearAdminDAO(pool) {
           `UPDATE postulantes SET dni = NULL, email = NULL, email_personal = CONCAT('baja:', id),
             sesion_version = sesion_version + 1 WHERE id = ?`, [id]
         );
-        return true;
+        if (pagos.length) {
+          await conexion.execute(
+            `UPDATE pagos SET estado = 'Devuelto' WHERE postulante_id = ? AND estado = 'Validado'`, [id]
+          );
+        }
+        return { devolucion: pagos[0] ? { referencia: pagos[0].referencia, monto: Number(pagos[0].monto) } : null };
       });
     },
 
@@ -168,11 +177,14 @@ function crearAdminDAO(pool) {
         `SELECT
            COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL THEN 1 END) AS registrados,
            COUNT(CASE WHEN p.registro_completo = 0 THEN 1 END) AS borradores,
-           COUNT(pg.id) AS pagos, COALESCE(SUM(pg.monto), 0) AS recaudado,
+           COUNT(CASE WHEN pg.estado = 'Validado' THEN 1 END) AS pagos,
+           COALESCE(SUM(CASE WHEN pg.estado = 'Validado' THEN pg.monto END), 0) AS recaudado,
+           COUNT(CASE WHEN pg.estado = 'Devuelto' THEN 1 END) AS devoluciones,
+           COALESCE(SUM(CASE WHEN pg.estado = 'Devuelto' THEN pg.monto END), 0) AS devuelto,
            COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
            COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
            COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Observado' THEN 1 END) AS observados
-         FROM postulantes p LEFT JOIN pagos pg ON pg.postulante_id = p.id AND pg.estado = 'Validado'
+         FROM postulantes p LEFT JOIN pagos pg ON pg.postulante_id = p.id
          WHERE 1=1${sql}`, valores
       );
       return fila;

@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const crearPostulanteDAO = require('../server/dao/postulanteDAO');
+const { inicializarBaseDatos } = require('../server/db/inicializar');
 
 module.exports = async function verificarDocumentos(base, conn, cookieInstitucion, password) {
   async function pedir(ruta, metodo, cuerpo, cookie, estado) {
@@ -34,7 +35,7 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
     const { datos: identidad } = await pedir('/registro/dni', 'POST', { dni }, null, 200);
     const alta = { dni, comprobante: identidad.comprobante, emailPersonal, nombres: 'Nombre ignorado' };
     const borrador = (await pedir('/registro/basico', 'POST', alta, null, 201)).cookie;
-    await pedir('/registro/pago', 'POST', null, borrador, 200);
+    const { datos: pago } = await pedir('/registro/pago', 'POST', null, borrador, 200);
     const form = adjuntos(['foto', 'dni_frente', 'dni_reverso']);
     form.append('escuela', '103');
     form.append('password', password);
@@ -59,7 +60,24 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
     }
     await pedir(ruta + '/verificacion', 'POST', observar, personal, 409);
     if (baja) {
-      await pedir(ruta, 'DELETE', null, personal, 200);
+      const dao = require('../server/dao/adminDAO')(conn);
+      const antes = await dao.resumen();
+      const { datos: resultadoBaja } = await pedir(ruta, 'DELETE', null, personal, 200);
+      assert.deepEqual(resultadoBaja.devolucion, { referencia: pago.referencia, monto: 400 });
+      const despues = await dao.resumen();
+      assert.equal(Number(antes.recaudado) - Number(despues.recaudado), 400);
+      assert.equal(Number(despues.pagos), Number(antes.pagos) - 1);
+      assert.equal(Number(despues.devoluciones) - Number(antes.devoluciones), 1);
+      const estadoPago = async () => (await conn.execute('SELECT estado FROM pagos WHERE postulante_id = ?', [ficha.id]))[0][0].estado;
+      assert.equal(await estadoPago(), 'Devuelto');
+      const [[{ n }]] = await conn.execute("SELECT COUNT(*) AS n FROM auditoria WHERE postulante_id = ? AND accion = 'PAGO_DEVUELTO'", [ficha.id]);
+      assert.equal(Number(n), 1);
+      // Una baja anterior a la migración conserva el pago validado; la migración lo devuelve.
+      await conn.execute("UPDATE pagos SET estado = 'Validado' WHERE postulante_id = ?", [ficha.id]);
+      await conn.query("ALTER TABLE pagos MODIFY estado ENUM('Pendiente','Validado') NOT NULL DEFAULT 'Pendiente'");
+      await inicializarBaseDatos();
+      assert.equal(await estadoPago(), 'Devuelto');
+      assert.equal(Number((await dao.resumen()).recaudado), Number(despues.recaudado));
       await pedir('/me', 'GET', null, cookie, 401);
       await pedir(ruta, 'GET', null, personal, 404);
       const consultaBloqueada = await pedir('/registro/dni', 'POST', { dni }, null, 403);
@@ -79,5 +97,5 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
       await pedir(ruta, 'DELETE', null, personal, 409);
     }
   }
-  console.log('PASS | Identidad persistida, tres reenvíos, aprobación con ticket, baja, sesión revocada y nueva convocatoria.');
+  console.log('PASS | Identidad persistida, tres reenvíos, aprobación con ticket, baja con devolución del pago, migración de bajas previas, sesión revocada y nueva convocatoria.');
 };

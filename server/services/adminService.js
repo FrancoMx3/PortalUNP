@@ -175,11 +175,14 @@ function crearServicioAdministracion({
       return { resultado, ticket, avisoTicket };
     },
 
+    // La baja devuelve el pago validado del postulante; la recaudación deja de contarlo.
     async darDeBaja(usuario, id) {
       exigir(usuario, 'verificar_documentos');
-      if (!(await adminDAO.darDeBaja(Number(id), usuario.id))) {
+      const resultado = await adminDAO.darDeBaja(Number(id), usuario.id);
+      if (!resultado) {
         throw new ApplicationError(409, 'La baja requiere tres reenvíos y un expediente sin aprobar.');
       }
+      return { devolucion: resultado.devolucion || null };
     },
 
     async emitirTicket(usuario, id) {
@@ -216,7 +219,10 @@ function crearServicioAdministracion({
         adminDAO.postulantesPorEscuela(rango),
         ticketService ? ticketService.ocupacionAulas() : []
       ]);
-      if (!tienePermiso(usuario.rol, 'ver_pagos')) delete resumen.recaudado;
+      if (!tienePermiso(usuario.rol, 'ver_pagos')) {
+        delete resumen.recaudado;
+        delete resumen.devuelto;
+      }
       return { resumen, porArea, porEscuela, ocupacion };
     },
 
