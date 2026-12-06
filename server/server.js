@@ -1,9 +1,10 @@
 const fs = require('fs');
 const {
-  PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB, VERSION, BD_INICIALIZAR, USUARIOS_DEMO, ALMACENAMIENTO, HTTPS
+  PORT, UPLOADS_DIR, JWT_SECRET, ARCHIVOS_CLAVE, IS_PROD, DB, VERSION, BD_INICIALIZAR, BD_MIGRAR, USUARIOS_DEMO, ALMACENAMIENTO, HTTPS
 } = require('./config');
 const { logger } = require('./infrastructure/logger');
 const { inicializarBaseDatos } = require('./db/inicializar');
+const { aplicarMigraciones } = require('./db/migraciones');
 
 function validarConfiguracion() {
   const errores = [];
@@ -47,6 +48,13 @@ function iniciarServidor() {
       await pool.query('SELECT 1');
       log.info('BD_CONEXION', { tipo: 'sistema', estado: 'ok', base: DB.database });
       console.log('Conexión a MySQL correcta.');
+      if (BD_MIGRAR) {
+        try {
+          await aplicarMigraciones(pool, (detalle) => log.info('BD_MIGRACION', { tipo: 'sistema', estado: 'aplicada', detalle }));
+        } catch (error) {
+          log.error('BD_MIGRACION', { tipo: 'excepcion', estado: 'error', error: error.code || error.message });
+        }
+      }
     } catch (error) {
       log.error('BD_CONEXION', { tipo: 'excepcion', estado: 'error', error: error.code || error.message });
       console.error('Revisa los datos DB_* de tu .env y ejecuta "npm run db:init".');

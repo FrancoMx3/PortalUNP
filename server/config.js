@@ -50,6 +50,8 @@ module.exports = {
   // disco: uploads/ del servidor · bd: tabla archivos de MySQL (recomendado en AWS, el disco de la instancia no es permanente)
   ALMACENAMIENTO: (process.env.ALMACENAMIENTO || 'disco').trim().toLowerCase() === 'bd' ? 'bd' : 'disco',
   BD_INICIALIZAR: activado('BD_INICIALIZAR', false),
+  // Migraciones idempotentes del esquema existente al arrancar (BD_MIGRAR=no las desactiva).
+  BD_MIGRAR: activado('BD_MIGRAR', true),
   USUARIOS_DEMO: activado('USUARIOS_DEMO', !IS_PROD),
   LOG_FORMATO: (process.env.LOG_FORMATO || (IS_PROD ? 'json' : 'texto')).trim().toLowerCase(),
   VIEWS_DIR: path.join(__dirname, 'views'),

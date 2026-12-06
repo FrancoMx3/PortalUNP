@@ -222,6 +222,7 @@ function crearServicioAdministracion({
       if (!tienePermiso(usuario.rol, 'ver_pagos')) {
         delete resumen.recaudado;
         delete resumen.devuelto;
+        delete resumen.montoSinCompletar;
       }
       return { resumen, porArea, porEscuela, ocupacion };
     },

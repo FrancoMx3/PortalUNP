@@ -379,10 +379,12 @@
         ["Documentos pendientes", r.resumen.pendientes],
         ["Documentos observados", r.resumen.observados],
         ["Documentos aprobados", r.resumen.aprobados],
-        ["Pagos devueltos", r.resumen.devoluciones]
+        ["Pagos devueltos", r.resumen.devoluciones],
+        ["Pagos sin registro completo", r.resumen.pagosSinCompletar]
       ];
       if (r.resumen.recaudado !== undefined) tarjetas.push(["Recaudación simulada", "S/ " + Number(r.resumen.recaudado).toFixed(2)]);
       if (r.resumen.devuelto !== undefined) tarjetas.push(["Monto devuelto", "S/ " + Number(r.resumen.devuelto).toFixed(2)]);
+      if (r.resumen.montoSinCompletar !== undefined) tarjetas.push(["Monto sin registro completo", "S/ " + Number(r.resumen.montoSinCompletar).toFixed(2)]);
       var caja = limpiar($("resumen"));
       tarjetas.forEach(function (t) { caja.appendChild(el("div", { class: "card" }, [el("small", { texto: t[0] }), el("b", { texto: String(t[1]) })])); });
 

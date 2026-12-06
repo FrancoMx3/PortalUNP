@@ -148,7 +148,7 @@ test('la baja devuelve el pago y la recaudación solo cuenta los pagos vigentes'
         bajas.push([id, usuarioId]);
         return id === 7 ? { devolucion: { referencia: 'TXN-1', monto: 400 } } : null;
       },
-      resumen: async () => ({ registrados: 1, pagos: 1, recaudado: 400, devoluciones: 1, devuelto: 400 }),
+      resumen: async () => ({ registrados: 1, pagos: 1, recaudado: 400, devoluciones: 1, devuelto: 400, pagosSinCompletar: 1, montoSinCompletar: 400 }),
       postulantesPorArea: async () => [],
       postulantesPorEscuela: async () => []
     }
@@ -164,6 +164,9 @@ test('la baja devuelve el pago y la recaudación solo cuenta los pagos vigentes'
   assert.equal(institucion.devoluciones, 1);
   assert.equal(institucion.devuelto, undefined);
   assert.equal(institucion.recaudado, undefined);
+  assert.equal(institucion.pagosSinCompletar, 1);
+  assert.equal(institucion.montoSinCompletar, undefined);
+  assert.equal(tesoreria.montoSinCompletar, 400);
 });
 
 test('la baja y la devolución del pago se confirman en la misma transacción', async () => {
@@ -196,10 +199,42 @@ test('la baja y la devolución del pago se confirman en la misma transacción', 
   assert.equal(await crearAdminDAO(incompleto.pool).darDeBaja(7, 2), null);
   assert.equal(incompleto.registro.sentencias.some((s) => /^(UPDATE|INSERT)/.test(s.sql)), false);
 
+});
+
+test('la recaudación solo suma los pagos de postulantes inscritos y sin baja', async () => {
+  const crearAdminDAO = require('../server/dao/adminDAO');
   let consulta = '';
   await crearAdminDAO({ query: async (sql) => { consulta = sql.replace(/\s+/g, ' '); return [[{}]]; } }).resumen();
-  assert.match(consulta, /SUM\(CASE WHEN pg\.estado = 'Validado' THEN pg\.monto END\), 0\) AS recaudado/);
-  assert.match(consulta, /SUM\(CASE WHEN pg\.estado = 'Devuelto' THEN pg\.monto END\), 0\) AS devuelto/);
+  const inscrito = 'p.registro_completo = 1 AND p.email IS NOT NULL AND b.postulante_id IS NULL';
+  assert.ok(consulta.includes(`SUM(CASE WHEN ${inscrito} AND pg.estado = 'Validado' THEN pg.monto END), 0) AS recaudado`));
+  assert.ok(consulta.includes(`COUNT(CASE WHEN ${inscrito} AND pg.estado = 'Validado' THEN 1 END) AS pagos`));
+  assert.match(consulta, /p\.registro_completo = 0 AND pg\.estado = 'Validado' THEN pg\.monto END\), 0\) AS montoSinCompletar/);
+  assert.match(consulta, /b\.postulante_id IS NOT NULL OR pg\.estado = 'Devuelto'\) THEN pg\.monto END\), 0\) AS devuelto/);
+  assert.match(consulta, /LEFT JOIN bajas_documentales b ON b\.postulante_id = p\.id/);
+});
+
+test('las migraciones del arranque agregan Devuelto, devuelven bajas anteriores y no se repiten', async () => {
+  const { aplicarMigraciones } = require('../server/db/migraciones');
+  const estado = { enum: "enum('Pendiente','Validado')", pendientes: 1, tabla: true, sentencias: [] };
+  const db = {
+    query: async (sql) => {
+      if (/SHOW TABLES/.test(sql)) return [estado.tabla ? [{ t: 'bajas_documentales' }] : []];
+      if (/SHOW COLUMNS/.test(sql)) return [[{ Type: estado.enum }]];
+      if (/SELECT COUNT/.test(sql)) return [[{ n: estado.pendientes }]];
+      estado.sentencias.push(sql);
+      if (/ALTER TABLE pagos/.test(sql)) estado.enum = "enum('Pendiente','Validado','Devuelto')";
+      if (/UPDATE pagos/.test(sql)) estado.pendientes = 0;
+      return [{}];
+    }
+  };
+  const avisos = [];
+  assert.deepEqual(await aplicarMigraciones(db, (m) => avisos.push(m)), ['estado_devuelto_en_pagos', 'devolucion_de_bajas_anteriores']);
+  assert.deepEqual(avisos, ['estado_devuelto_en_pagos', 'devolucion_de_bajas_anteriores']);
+  assert.match(estado.sentencias[1], /SET pg\.estado = 'Devuelto' WHERE pg\.estado = 'Validado'/);
+  assert.deepEqual(await aplicarMigraciones(db), []);
+  estado.tabla = false;
+  assert.deepEqual(await aplicarMigraciones(db), ['tabla_bajas_documentales']);
+  assert.match(estado.sentencias.at(-1), /CREATE TABLE IF NOT EXISTS bajas_documentales/);
 });
 
 test('reportes y CSV rechazan fechas inexistentes, duplicadas e intervalos invertidos', async () => {

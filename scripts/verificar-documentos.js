@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const crearPostulanteDAO = require('../server/dao/postulanteDAO');
 const { inicializarBaseDatos } = require('../server/db/inicializar');
+const { aplicarMigraciones } = require('../server/db/migraciones');
 
 module.exports = async function verificarDocumentos(base, conn, cookieInstitucion, password) {
   async function pedir(ruta, metodo, cuerpo, cookie, estado) {
@@ -29,6 +30,22 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
   await conn.execute("INSERT INTO usuarios(nombres,apellidos,email,password_hash,rol,cargo) VALUES('Revisión','Ensayo',?,?,'VERIFICADOR','Admisión')",
     [responsable, await bcrypt.hash(password, 10)]);
   const personal = (await pedir('/admin/login', 'POST', { email: responsable, password }, null, 200)).cookie;
+  // Un borrador que paga y no completa el registro no forma parte de la recaudación de inscritos.
+  const { datos: idBorrador } = await pedir('/registro/dni', 'POST', { dni: '00000033' }, null, 200);
+  const borrador33 = (await pedir('/registro/basico', 'POST', { dni: '00000033', comprobante: idBorrador.comprobante, emailPersonal: '00000033@example.invalid' }, null, 201)).cookie;
+  await pedir('/registro/pago', 'POST', null, borrador33, 200);
+  const cuadra = async () => {
+    const r = await require('../server/dao/adminDAO')(conn).resumen();
+    const [[{ inscritosConPago }]] = await conn.query(
+      `SELECT COUNT(*) AS inscritosConPago FROM postulantes p JOIN pagos pg ON pg.postulante_id = p.id
+        WHERE p.registro_completo = 1 AND p.email IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM bajas_documentales b WHERE b.postulante_id = p.id)`);
+    assert.equal(Number(r.pagos), Number(inscritosConPago));
+    assert.equal(Number(r.recaudado), 400 * Number(inscritosConPago));
+    assert.ok(Number(r.pagosSinCompletar) >= 1);
+    return r;
+  };
+  await cuadra();
   for (const baja of [true, false]) {
     const dni = baja ? '00000031' : '00000032';
     const emailPersonal = dni + '@example.invalid';
@@ -78,6 +95,15 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
       await inicializarBaseDatos();
       assert.equal(await estadoPago(), 'Devuelto');
       assert.equal(Number((await dao.resumen()).recaudado), Number(despues.recaudado));
+      // Sin migrar, la baja ya no suma en la recaudación; la migración del arranque la marca como Devuelto.
+      await conn.execute("UPDATE pagos SET estado = 'Validado' WHERE postulante_id = ?", [ficha.id]);
+      await conn.query("ALTER TABLE pagos MODIFY estado ENUM('Pendiente','Validado') NOT NULL DEFAULT 'Pendiente'");
+      const sinMigrar = await cuadra();
+      assert.equal(Number(sinMigrar.devoluciones), Number(despues.devoluciones));
+      assert.deepEqual(await aplicarMigraciones(conn), ['estado_devuelto_en_pagos', 'devolucion_de_bajas_anteriores']);
+      assert.equal(await estadoPago(), 'Devuelto');
+      assert.deepEqual(await aplicarMigraciones(conn), []);
+      await cuadra();
       await pedir('/me', 'GET', null, cookie, 401);
       await pedir(ruta, 'GET', null, personal, 404);
       const consultaBloqueada = await pedir('/registro/dni', 'POST', { dni }, null, 403);
@@ -97,5 +123,6 @@ module.exports = async function verificarDocumentos(base, conn, cookieInstitucio
       await pedir(ruta, 'DELETE', null, personal, 409);
     }
   }
-  console.log('PASS | Identidad persistida, tres reenvíos, aprobación con ticket, baja con devolución del pago, migración de bajas previas, sesión revocada y nueva convocatoria.');
+  await cuadra();
+  console.log('PASS | Identidad persistida, tres reenvíos, aprobación con ticket, baja con devolución del pago, recaudación igual a S/ 400 por inscrito, migraciones del arranque, sesión revocada y nueva convocatoria.');
 };

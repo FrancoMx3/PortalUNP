@@ -171,20 +171,30 @@ function crearAdminDAO(pool) {
       return resultado.affectedRows === 1;
     },
 
+    // Recaudación = pagos validados de los postulantes inscritos (registro completo y sin baja).
+    // Los pagos de registros sin completar y los de bajas se informan aparte; una baja cuenta como
+    // devolución aunque su pago siga en Validado porque aún no se aplicó la migración.
     async resumen(rango) {
       const { sql, valores } = periodo(rango);
+      const inscrito = 'p.registro_completo = 1 AND p.email IS NOT NULL AND b.postulante_id IS NULL';
+      const devuelto = "pg.id IS NOT NULL AND (b.postulante_id IS NOT NULL OR pg.estado = 'Devuelto')";
+      const sinCompletar = "p.registro_completo = 0 AND pg.estado = 'Validado'";
       const [[fila]] = await pool.query(
         `SELECT
-           COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL THEN 1 END) AS registrados,
+           COUNT(CASE WHEN ${inscrito} THEN 1 END) AS registrados,
            COUNT(CASE WHEN p.registro_completo = 0 THEN 1 END) AS borradores,
-           COUNT(CASE WHEN pg.estado = 'Validado' THEN 1 END) AS pagos,
-           COALESCE(SUM(CASE WHEN pg.estado = 'Validado' THEN pg.monto END), 0) AS recaudado,
-           COUNT(CASE WHEN pg.estado = 'Devuelto' THEN 1 END) AS devoluciones,
-           COALESCE(SUM(CASE WHEN pg.estado = 'Devuelto' THEN pg.monto END), 0) AS devuelto,
-           COUNT(CASE WHEN p.registro_completo = 1 AND p.email IS NOT NULL AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
-           COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
-           COUNT(CASE WHEN p.email IS NOT NULL AND p.estado_documentos = 'Observado' THEN 1 END) AS observados
-         FROM postulantes p LEFT JOIN pagos pg ON pg.postulante_id = p.id
+           COUNT(CASE WHEN ${inscrito} AND pg.estado = 'Validado' THEN 1 END) AS pagos,
+           COALESCE(SUM(CASE WHEN ${inscrito} AND pg.estado = 'Validado' THEN pg.monto END), 0) AS recaudado,
+           COUNT(CASE WHEN ${sinCompletar} THEN 1 END) AS pagosSinCompletar,
+           COALESCE(SUM(CASE WHEN ${sinCompletar} THEN pg.monto END), 0) AS montoSinCompletar,
+           COUNT(CASE WHEN ${devuelto} THEN 1 END) AS devoluciones,
+           COALESCE(SUM(CASE WHEN ${devuelto} THEN pg.monto END), 0) AS devuelto,
+           COUNT(CASE WHEN ${inscrito} AND p.estado_documentos = 'Pendiente' THEN 1 END) AS pendientes,
+           COUNT(CASE WHEN ${inscrito} AND p.estado_documentos = 'Aprobado' THEN 1 END) AS aprobados,
+           COUNT(CASE WHEN ${inscrito} AND p.estado_documentos = 'Observado' THEN 1 END) AS observados
+         FROM postulantes p
+         LEFT JOIN pagos pg ON pg.postulante_id = p.id
+         LEFT JOIN bajas_documentales b ON b.postulante_id = p.id
          WHERE 1=1${sql}`, valores
       );
       return fila;

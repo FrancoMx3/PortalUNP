@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.2.1] - 2026-12-05
+
+### Corregido
+- Reportes: la recaudación y los pagos validados cuentan solo a los postulantes inscritos (registro completo y sin baja), es decir, S/ 400 por inscrito. Antes también sumaban los pagos de registros sin completar y los de bajas cuyo pago seguía en Validado; con cinco inscritos el panel mostraba S/ 3600 en lugar de S/ 2000.
+- Los documentos pendientes, aprobados y observados ya no consideran a los postulantes dados de baja.
+
+### Agregado
+- Tarjetas **Pagos sin registro completo** y **Monto sin registro completo** (el monto solo con `ver_pagos`).
+- Migraciones idempotentes al arrancar (`server/db/migraciones.js`): crean `bajas_documentales` si falta, agregan el estado `Devuelto` y devuelven el pago de bajas anteriores. `BD_MIGRAR=no` las desactiva.
+
 ## [1.2.0] - 2026-12-02
 
 - Consulta automática del DNI con Decolecta desde el servidor y campos manuales de respaldo cuando la API no devuelve datos o no está disponible.

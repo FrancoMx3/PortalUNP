@@ -4,7 +4,7 @@ Sistema web para el proceso de admisión: registro del postulante en tres pasos,
 
 Proyecto del curso **Integrador I: Sistemas Software** (UTP, sede Piura). Los datos institucionales (escuelas, aulas, turnos y montos) son **simulados** a partir de información pública de la UNP.
 
-PortalUNP 1.2.0 se ejecuta en Elastic Beanstalk con RDS MySQL y CloudFront. [Abrir PortalUNP](https://d2yziglyitvr48.cloudfront.net/) · [Consultar la salud del servicio](https://d2yziglyitvr48.cloudfront.net/api/salud).
+PortalUNP 1.2.1 se publica en Elastic Beanstalk con RDS MySQL y CloudFront. [Abrir PortalUNP](https://d2yziglyitvr48.cloudfront.net/) · [Consultar la salud del servicio](https://d2yziglyitvr48.cloudfront.net/api/salud).
 
 ## Integrantes y responsabilidades
 
@@ -33,7 +33,7 @@ Node.js 20 o superior · Express 4 · MySQL 8 · `node:test` · HTML, CSS y Java
 | --- | --- | --- |
 | Pruebas de software | `tests/` y el ensayo de recuperación con MySQL en `.github/workflows/ci.yml` | `npm test` · `npm run test:cobertura` · pestaña **Actions** de GitHub |
 | Seguridad | `server/security/` (cabeceras, sesión, permisos) · `server/middleware/limiters.js` · `server/infrastructure/almacenamientoArchivos.js` · `tests/seguridad.test.js` | `npm audit --omit=dev` · cabeceras de cualquier respuesta (F12 › Red) · roles en `admin.html` |
-| Empaquetado | `scripts/empaquetar.js` · `Procfile` · `.ebextensions/` · `.platform/` | `npm run empaquetar` → `dist/portalunp-v1.2.0.zip` · artefacto `portalunp-aws` en Actions |
+| Empaquetado | `scripts/empaquetar.js` · `Procfile` · `.ebextensions/` · `.platform/` | `npm run empaquetar` → `dist/portalunp-v1.2.1.zip` · artefacto `portalunp-aws` en Actions |
 | Despliegue | `.ebextensions/01_entorno.config` · `server/config.js` · `server/db/inicializar.js` | URL de CloudFront · `GET /api/salud` |
 | Monitoreo | `server/infrastructure/logger.js` · `server/services/monitoreoService.js` · `server/services/saludService.js` | `admin.html` › pestaña **Monitoreo** (Dirección) · `/api/salud` · CloudWatch Logs |
 
@@ -93,13 +93,13 @@ En Registro, el postulante introduce su DNI de ocho dígitos. Al completar el ú
 
 La primera entrega admite tres reenvíos. Cada reenvío requiere una observación anterior y al menos una imagen válida. El cuarto envío se puede aprobar o dar de baja desde **Postulantes → detalle → Documentos** con el rol Dirección o Verificación. La baja retira la ficha del padrón activo, devuelve el pago de inscripción, conserva la auditoría e impide el acceso y una nueva inscripción con ese DNI hasta el próximo proceso. El pago pasa al estado «Devuelto» en la misma transacción que la baja, deja de sumar en la recaudación y queda registrado en la auditoría como `PAGO_DEVUELTO`. Los reenvíos históricos se cuentan a partir de la auditoría.
 
-**Actualización del entorno existente.** Antes de desplegar el ZIP, ejecuta `server/db/bajas_documentales.sql` en la base de la aplicación. El archivo crea la tabla de bajas y admite ejecuciones repetidas. Verifica su existencia con `SHOW TABLES LIKE 'bajas_documentales';`. Después ejecuta `server/db/devolucion_pagos.sql`: agrega el estado «Devuelto» a los pagos y devuelve el pago de las bajas registradas antes de esta actualización. También admite ejecuciones repetidas. Compruébalo con `SELECT estado, COUNT(*) AS pagos, SUM(monto) AS monto FROM pagos GROUP BY estado;`. La instalación inicial mediante `npm run db:init` aplica ambos archivos. En Elastic Beanstalk carga el ZIP en el entorno existente y comprueba Registro, el detalle de Documentos y la salud pública. La compilación mantiene la numeración 1.2.0 y se identifica mediante el commit en la etiqueta de despliegue.
+**Actualización del entorno existente.** Antes de desplegar el ZIP, ejecuta `server/db/bajas_documentales.sql` en la base de la aplicación. El archivo crea la tabla de bajas y admite ejecuciones repetidas. Verifica su existencia con `SHOW TABLES LIKE 'bajas_documentales';`. Después ejecuta `server/db/devolucion_pagos.sql`: agrega el estado «Devuelto» a los pagos y devuelve el pago de las bajas registradas antes de esta actualización. También admite ejecuciones repetidas. Compruébalo con `SELECT estado, COUNT(*) AS pagos, SUM(monto) AS monto FROM pagos GROUP BY estado;`. La instalación inicial mediante `npm run db:init` aplica ambos archivos. Desde la versión 1.2.1, el servidor aplica además al arrancar las migraciones idempotentes de `server/db/migraciones.js` (tabla de bajas, estado «Devuelto» y devolución de bajas anteriores) y registra cada una como `BD_MIGRACION`; `BD_MIGRAR=no` las desactiva. En Elastic Beanstalk carga el ZIP en el entorno existente y comprueba Registro, el detalle de Documentos, Reportes y la salud pública. Cada versión publicada lleva su etiqueta SemVer en `main` (`v1.2.0`, `v1.2.1`).
 
 ## Consulta institucional y reportes
 
 El perfil `INSTITUCION` abre directamente **Reportes**. Puede consultar totales por área, escuela y estado. El detalle personal, las operaciones de escritura, la recaudación y el CSV requieren otros permisos. Sobre una instalación 1.1.0, ejecuta `npm run db:init` para ampliar el campo de roles y conservar los usuarios. Para habilitar una cuenta de consulta usa `npm run usuario:crear -- --email consulta@unp.edu.pe --rol INSTITUCION --nombres Consulta --apellidos Institucional`.
 
-Las fechas **Alta desde** y **Alta hasta** seleccionan los postulantes según el día de alta en el calendario de la sesión MySQL. Ambos extremos son inclusivos. Los pagos y los estados pertenecen a ese grupo de postulantes. La recaudación suma solo los pagos vigentes (S/ 400 por cada postulante que pagó y sigue en el proceso); los pagos devueltos por baja aparecen aparte en **Pagos devueltos** y **Monto devuelto**. Dirección y Tesorería pueden exportar los registros completos del mismo período. La ocupación de aulas muestra los asientos asignados actualmente.
+Las fechas **Alta desde** y **Alta hasta** seleccionan los postulantes según el día de alta en el calendario de la sesión MySQL. Ambos extremos son inclusivos. Los pagos y los estados pertenecen a ese grupo de postulantes. La recaudación suma solo los pagos de los postulantes inscritos, con registro completo y sin baja (S/ 400 por inscrito). Los pagos de registros sin completar aparecen aparte en **Pagos sin registro completo** y **Monto sin registro completo**; los pagos devueltos por baja, en **Pagos devueltos** y **Monto devuelto**. Dirección y Tesorería pueden exportar los registros completos del mismo período. La ocupación de aulas muestra los asientos asignados actualmente.
 
 ## Usuarios de prueba del personal
 
@@ -125,6 +125,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 | `DB_SSL` | `si`: conexión cifrada con Amazon RDS |
 | `ALMACENAMIENTO` | `disco` (local) o `bd` (imágenes cifradas en MySQL; usado en AWS) |
 | `BD_INICIALIZAR` | `si`: crea las tablas al arrancar si no existen |
+| `BD_MIGRAR` | Aplica al arrancar las migraciones idempotentes del esquema existente (por defecto; `no` las desactiva) |
 | `USUARIOS_DEMO` | `si`: crea los 4 usuarios de prueba |
 | `HTTPS` | `si`: cookies `Secure`, HSTS y `upgrade-insecure-requests` |
 | `TRUST_PROXY` | Número de proxies delante de Node (2 con CloudFront + Nginx) |
