@@ -93,7 +93,7 @@ En Registro, el postulante introduce su DNI de ocho dígitos. Al completar el ú
 
 La primera entrega admite tres reenvíos. Cada reenvío requiere una observación anterior y al menos una imagen válida. El cuarto envío se puede aprobar o dar de baja desde **Postulantes → detalle → Documentos** con el rol Dirección o Verificación. La baja retira la ficha del padrón activo, devuelve el pago de inscripción, conserva la auditoría e impide el acceso y una nueva inscripción con ese DNI hasta el próximo proceso. El pago pasa al estado «Devuelto» en la misma transacción que la baja, deja de sumar en la recaudación y queda registrado en la auditoría como `PAGO_DEVUELTO`. Los reenvíos históricos se cuentan a partir de la auditoría.
 
-**Actualización del entorno existente.** Antes de desplegar el ZIP, ejecuta `server/db/bajas_documentales.sql` en la base de la aplicación. El archivo crea la tabla de bajas y admite ejecuciones repetidas. Verifica su existencia con `SHOW TABLES LIKE 'bajas_documentales';`. Después ejecuta `server/db/devolucion_pagos.sql`: agrega el estado «Devuelto» a los pagos y devuelve el pago de las bajas registradas antes de esta actualización. También admite ejecuciones repetidas. Compruébalo con `SELECT estado, COUNT(*) AS pagos, SUM(monto) AS monto FROM pagos GROUP BY estado;`. La instalación inicial mediante `npm run db:init` aplica ambos archivos. Desde la versión 1.2.1, el servidor aplica además al arrancar las migraciones idempotentes de `server/db/migraciones.js` (tabla de bajas, estado «Devuelto» y devolución de bajas anteriores) y registra cada una como `BD_MIGRACION`; `BD_MIGRAR=no` las desactiva. En Elastic Beanstalk carga el ZIP en el entorno existente y comprueba Registro, el detalle de Documentos, Reportes y la salud pública. Cada versión publicada lleva su etiqueta SemVer en `main` (`v1.2.0`, `v1.2.1`).
+**Actualización del entorno existente.** Desde la versión 1.2.1 no hace falta ejecutar SQL a mano: al arrancar, el servidor aplica las migraciones idempotentes de `server/db/migraciones.js` (tabla `bajas_documentales`, estado «Devuelto» y devolución del pago de bajas anteriores) y registra cada una como `BD_MIGRACION`. `BD_MIGRAR=no` las desactiva; en ese caso ejecuta `server/db/bajas_documentales.sql` y `server/db/devolucion_pagos.sql` en la base de la aplicación (ambos admiten ejecuciones repetidas) y compruébalo con `SELECT estado, COUNT(*) AS pagos, SUM(monto) AS monto FROM pagos GROUP BY estado;`. La instalación inicial mediante `npm run db:init` aplica ambos archivos. En Elastic Beanstalk carga el ZIP en el entorno existente y comprueba Registro, el detalle de Documentos, Reportes y la salud pública. Cada versión publicada lleva su etiqueta SemVer en `main` (`v1.2.0`, `v1.2.1`).
 
 ## Consulta institucional y reportes
 
@@ -116,6 +116,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 
 | Variable | Uso |
 | --- | --- |
+| `PORT` | Puerto HTTP de Node (3000 en local; Elastic Beanstalk usa 8080) |
 | `PROCESO_CODIGO` | Convocatoria activa (`2027II` por defecto). Cambiar al abrir el siguiente proceso. |
 | `NODE_ENV` | `production` en AWS |
 | `JWT_SECRET` | Firma de sesiones y tickets (mínimo 32 caracteres) |
@@ -130,6 +131,7 @@ Se crean con `npm run db:init` fuera de producción, o en AWS con `USUARIOS_DEMO
 | `HTTPS` | `si`: cookies `Secure`, HSTS y `upgrade-insecure-requests` |
 | `TRUST_PROXY` | Número de proxies delante de Node (2 con CloudFront + Nginx) |
 | `BASE_URL` | URL pública usada en el QR del ticket |
+| `RESPALDO_DIR`, `RESPALDO_CLAVE`, `RESPALDO_CRON`, `RESPALDO_ORIGEN` | Respaldo diario cifrado; se configuran en un archivo privado del equipo de respaldo (ver «Respaldo diario y recuperación») |
 | `LOG_FORMATO`, `LOG_NIVEL`, `LOG_DIR` | `json` envía cada evento a la consola (CloudWatch); los archivos van a `logs/` |
 
 ## Estructura
